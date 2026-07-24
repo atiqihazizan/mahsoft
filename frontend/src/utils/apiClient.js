@@ -341,6 +341,10 @@ export const invoicesAPI = {
     return apiClient.post(`/api/v1/invoices/${id}/pdf`, {})
   },
 
+  generatePdfFromHtml: async (id, html) => {
+    return apiClient.post(`/api/v1/invoices/${id}/pdf-from-html`, { html })
+  },
+
   getPdfUrl: (id) => {
     return `${baseURL}/api/v1/invoices/${id}/pdf`
   },
@@ -391,6 +395,10 @@ export const quotesAPI = {
 
   generatePdf: async (id) => {
     return apiClient.post(`/api/v1/quotes/${id}/pdf`, {})
+  },
+
+  generatePdfFromHtml: async (id, html) => {
+    return apiClient.post(`/api/v1/quotes/${id}/pdf-from-html`, { html })
   },
 
   getPdfUrl: (id) => {

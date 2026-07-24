@@ -7,6 +7,13 @@ const { success, error, notFound, badRequest } = require('../utils/response');
 const { handleValidationErrors } = require('../middleware/validation');
 const { generateQuoteNumber, generateInvoiceNumber } = require('../utils/numberGenerator');
 
+// Helper untuk extract rows dari items (sama ada array atau { template, rows })
+const getItemRows = (items) => {
+  if (Array.isArray(items)) return items
+  if (items && typeof items === 'object' && Array.isArray(items.rows)) return items.rows
+  return []
+}
+
 // Validation rules
 const createQuoteValidation = [
   body('companyId').notEmpty().withMessage('ID syarikat diperlukan'),
@@ -16,11 +23,17 @@ const createQuoteValidation = [
   body('date').isISO8601().withMessage('Format tarikh tidak sah'),
   body('validUntil').isISO8601().withMessage('Format tarikh sah hingga tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
-  body('items').isArray({ min: 1 }).withMessage('Butiran sebut harga diperlukan'),
-  body('items.*.description').notEmpty().withMessage('Penerangan item diperlukan'),
-  body('items.*.quantity').isNumeric().withMessage('Kuantiti mestilah nombor'),
-  body('items.*.unitPrice').isNumeric().withMessage('Harga unit mestilah nombor'),
-  body('items.*.unit').optional().isString(),
+  body('items').custom((value) => {
+    if (Array.isArray(value)) {
+      if (value.length < 1) throw new Error('Butiran sebut harga diperlukan')
+      return true
+    }
+    if (value && typeof value === 'object' && value.template && Array.isArray(value.rows)) {
+      if (value.rows.length < 1) throw new Error('Butiran sebut harga diperlukan')
+      return true
+    }
+    throw new Error('Format butiran tidak sah')
+  }),
   handleValidationErrors
 ];
 
@@ -34,11 +47,17 @@ const updateQuoteValidation = [
   body('validUntil').optional().isISO8601().withMessage('Format tarikh sah hingga tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
   body('status').optional().isIn(['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'DUMMY']).withMessage('Status tidak sah'),
-  body('items').optional().isArray({ min: 1 }).withMessage('Butiran sebut harga mesti dalam array'),
-  body('items.*.description').optional().notEmpty().withMessage('Penerangan item diperlukan'),
-  body('items.*.quantity').optional().isNumeric().withMessage('Kuantiti mestilah nombor'),
-  body('items.*.unitPrice').optional().isNumeric().withMessage('Harga unit mestilah nombor'),
-  body('items.*.unit').optional().isString(),
+  body('items').optional().custom((value) => {
+    if (Array.isArray(value)) {
+      if (value.length < 1) throw new Error('Butiran sebut harga diperlukan')
+      return true
+    }
+    if (value && typeof value === 'object' && value.template && Array.isArray(value.rows)) {
+      if (value.rows.length < 1) throw new Error('Butiran sebut harga diperlukan')
+      return true
+    }
+    throw new Error('Format butiran tidak sah')
+  }),
   handleValidationErrors
 ];
 
@@ -70,7 +89,10 @@ const generateQuoteNumberLegacy = async () => {
 // Helper function to calculate totals
 const calculateTotals = (items, taxRate = 0, discountPercent = 0, discountAmount = 0) => {
   const subtotal = items.reduce((sum, item) => {
-    return sum + (parseFloat(item.quantity) * parseFloat(item.unitPrice));
+    const qty = parseFloat(item.quantity) || 0;
+    const price = parseFloat(item.unitPrice) || 0;
+    if (qty === 1 && price === 0 && parseFloat(item.amount) > 0) return sum + parseFloat(item.amount);
+    return sum + (qty * price);
   }, 0);
   
   const taxAmount = subtotal * taxRate;
@@ -196,19 +218,26 @@ router.post('/', createQuoteValidation, async (req, res) => {
   const inputTaxRate = typeof req.body.taxRate === 'number' ? (req.body.taxRate / 100) : 0.06;
   const discPct = parseFloat(discountPercent || 0);
   const discAmt = parseFloat(discountAmount || 0);
-    const { subtotal, taxAmount, total } = calculateTotals(items, inputTaxRate, discPct, discAmt);
+  const rows = getItemRows(items);
+    const { subtotal, taxAmount, total } = calculateTotals(rows, inputTaxRate, discPct, discAmt);
 
     // Prepare items data with calculated amounts
-  const itemsWithAmounts = items.map(item => ({
+  const itemsWithAmounts = rows.map(item => {
+    const qty = parseFloat(item.quantity);
+    const price = parseFloat(item.unitPrice);
+    const computedAmount = qty * price;
+    const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : computedAmount;
+    return {
     description: item.description,
-    quantity: parseFloat(item.quantity),
-    unitPrice: parseFloat(item.unitPrice),
-    amount: parseFloat(item.quantity) * parseFloat(item.unitPrice),
+    quantity: qty,
+    unitPrice: price,
+    amount,
     ...(item.variant && { variant: item.variant }),
     ...(item.listType && { listType: item.listType }),
     ...(item.spacing && { spacing: item.spacing }),
     ...(item.unit && { unit: item.unit })
-  }));
+  }});
+  const dbItems = Array.isArray(items) ? itemsWithAmounts : { template: items.template, rows: itemsWithAmounts };
 
     // Create quote with items
     const quote = await prisma.quote.create({
@@ -224,7 +253,7 @@ router.post('/', createQuoteValidation, async (req, res) => {
         taxAmount: parseFloat(taxAmount),
         total: parseFloat(total),
         notes,
-        items: itemsWithAmounts,
+        items: dbItems,
         companyId,
         userId,
         customerId
@@ -282,23 +311,30 @@ router.put('/:id', updateQuoteValidation, async (req, res) => {
 
     // If items provided, recalc totals and map amounts
     let recalculatedFields = {};
-    if (Array.isArray(updateData.items) && updateData.items.length > 0) {
-      const itemsWithAmounts = updateData.items.map((item) => ({
+    const incomingRows = updateData.items ? getItemRows(updateData.items) : null;
+    if (incomingRows && incomingRows.length > 0) {
+      const itemsWithAmounts = incomingRows.map((item) => {
+        const qty = parseFloat(item.quantity);
+        const price = parseFloat(item.unitPrice);
+        const computedAmount = qty * price;
+        const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : computedAmount;
+        return {
         description: item.description,
-        quantity: parseFloat(item.quantity),
-        unitPrice: parseFloat(item.unitPrice),
-        amount: parseFloat(item.quantity) * parseFloat(item.unitPrice),
+        quantity: qty,
+        unitPrice: price,
+        amount,
         ...(item.variant && { variant: item.variant }),
         ...(item.listType && { listType: item.listType }),
         ...(item.spacing && { spacing: item.spacing }),
         ...(item.unit && { unit: item.unit })
-      }));
+      }});
       const updateTaxRate = typeof updateData.taxRate === 'number' ? (updateData.taxRate / 100) : 0;
       const discPct = parseFloat(updateData.discountPercent || 0);
       const discAmt = parseFloat(updateData.discountAmount || 0);
       const { subtotal, taxAmount, total } = calculateTotals(itemsWithAmounts, updateTaxRate, discPct, discAmt);
+      const dbItems = Array.isArray(updateData.items) ? itemsWithAmounts : { template: updateData.items.template, rows: itemsWithAmounts };
       recalculatedFields = {
-        items: itemsWithAmounts,
+        items: dbItems,
         subtotal: parseFloat(subtotal),
         discountPercent: discPct,
         discountAmount: discPct > 0 ? parseFloat(subtotal) * discPct / 100 : discAmt,
@@ -309,7 +345,7 @@ router.put('/:id', updateQuoteValidation, async (req, res) => {
     }
 
     // Handle discount update when items are not provided
-    if (!Array.isArray(updateData.items) && (updateData.discountPercent !== undefined || updateData.discountAmount !== undefined)) {
+    if (!incomingRows && (updateData.discountPercent !== undefined || updateData.discountAmount !== undefined)) {
       const sub = existingQuote.subtotal;
       const tax = existingQuote.taxAmount;
       const discPct = parseFloat(updateData.discountPercent ?? existingQuote.discountPercent ?? 0);
@@ -531,6 +567,31 @@ router.post('/:id/pdf', [
     success(res, { pdfPath }, 'PDF berjaya dijana');
   } catch (err) {
     console.error('Error generating quote PDF:', err);
+    error(res, 'Ralat menjana PDF');
+  }
+});
+
+// POST /api/v1/quotes/:id/pdf-from-html - Generate PDF dari frontend HTML
+router.post('/:id/pdf-from-html', [
+  param('id').isString().withMessage('ID tidak sah'),
+  handleValidationErrors
+], async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { html } = req.body;
+    if (!html) return badRequest(res, 'HTML diperlukan');
+
+    const { htmlToPdf } = require('../utils/htmlToPdf');
+    const { relativePath } = await htmlToPdf(html, 'QUOTATION', id);
+
+    await prisma.quote.update({
+      where: { id },
+      data: { pdfPath: relativePath, pdfGeneratedAt: new Date() }
+    });
+
+    success(res, { pdfPath: relativePath }, 'PDF berjaya dijana');
+  } catch (err) {
+    console.error('Error generating quote PDF from HTML:', err);
     error(res, 'Ralat menjana PDF');
   }
 });
