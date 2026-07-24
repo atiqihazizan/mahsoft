@@ -1227,19 +1227,9 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
             <div>
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Template</h3>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
-                  {QUOTE_TEMPLATES[template]?.label || 'Supply & Trading'}
-                </span>
-                {isCreateMode && (
-                  <button
-                    onClick={() => setShowTemplateModal(true)}
-                    className="text-xs text-blue-600 hover:text-blue-800 underline"
-                  >
-                    Tukar
-                  </button>
-                )}
-              </div>
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                {QUOTE_TEMPLATES[template]?.label || 'Supply & Trading'}
+              </span>
             </div>
 
             <div>
