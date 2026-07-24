@@ -515,6 +515,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
                 </button>
               ))}
             </div>
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => navigate(config.navigatePath)}
+                className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
