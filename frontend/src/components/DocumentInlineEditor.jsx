@@ -94,13 +94,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState(null)
   const [company, setCompany] = useState(null)
+  const [taxPercent, setTaxPercent] = useState(0)
 
   const subtotal = items.reduce((sum, item) => {
     if (item.variant === 'section') return sum
     if (template === 'software_dev') return sum + (Number(item.amount) || 0)
     return sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)
   }, 0)
-  const taxAmount = doc ? Number(doc.tax || doc.taxAmount || 0) : 0
+  const taxAmount = (subtotal * (taxPercent || 0)) / 100
   const discountAmount = doc ? Number(doc.discountAmount || 0) : 0
   const total = subtotal + taxAmount - discountAmount
   const paidAmount = Number(doc?.paidAmount) || 0
@@ -137,6 +138,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
             })
           })
           setDoc({ customer: null, status: 'draft', discountPercent: 0, discountAmount: 0, discountLabel: '', taxAmount: 0 })
+          setTaxPercent(0)
           const today = new Date().toISOString().slice(0, 10)
           const secondDate = new Date(Date.now() + 30*24*60*60*1000).toISOString().slice(0, 10)
           setDocDate(today)
@@ -148,12 +150,15 @@ const DocumentInlineEditor = ({ id, docType }) => {
           return
         }
 
-        const [res, custRes] = await Promise.all([
+        const [res, custRes, compRes] = await Promise.all([
           config.api.getById(id),
-          customersAPI.getAll({ limit: 1000 })
+          customersAPI.getAll({ limit: 1000 }),
+          companiesAPI.getAll({ limit: 1000 })
         ])
         const custList = custRes?.data?.customers || custRes?.data || []
+        const compList = compRes?.data?.companies || compRes?.data || []
         setCustomers(custList)
+        setCompanies(compList)
 
         if (res?.success && res?.data) {
           const data = res.data
@@ -206,6 +211,12 @@ const DocumentInlineEditor = ({ id, docType }) => {
               spacing: item.spacing || 'normal'
             })))
           }
+          const loadedSubtotal = (data.items || []).reduce((s, it) => {
+            if (it.variant === 'section') return s
+            return s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)
+          }, 0)
+          const loadedTaxAmt = Number(data.taxAmount || data.tax || 0)
+          setTaxPercent(data.taxRate != null ? Number(data.taxRate) : (loadedSubtotal > 0 ? (loadedTaxAmt / loadedSubtotal) * 100 : 0))
           setNotes(data.notes || '')
         } else {
           setError(`Failed to load ${config.docLabel.toLowerCase()}`)
@@ -337,6 +348,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
               total: total,
             }
           : {
+              taxRate: taxPercent,
               taxAmount: taxAmount,
               subtotal: subtotal,
               total: total,
@@ -446,6 +458,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   }
   const showQtyPrice = template === 'software_dev' ? false : items.some(needsQtyPrice)
   const showPeriod = template === 'managed_services'
+  const isSoftwareDev = template === 'software_dev'
   const billableItems = items.filter(isBillable)
 
   if (loading) {
@@ -701,9 +714,20 @@ const DocumentInlineEditor = ({ id, docType }) => {
                   <table className="w-full border-collapse">
                     <thead>
                       <tr>
-                        <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
-                          DESCRIPTION
-                        </th>
+                        {isSoftwareDev ? (
+                          <>
+                            <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[35%]">
+                              MODULE
+                            </th>
+                            <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
+                              DESCRIPTION
+                            </th>
+                          </>
+                        ) : (
+                          <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
+                            DESCRIPTION
+                          </th>
+                        )}
                         {showPeriod && (
                           <th className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             PERIOD
@@ -725,7 +749,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                         <th className="w-6" />
                       </tr>
                       <tr>
-                        <td colSpan={showPeriod ? (showQtyPrice ? 6 : 4) : (showQtyPrice ? 5 : 3)} className="p-0">
+                        <td colSpan={isSoftwareDev ? 4 : (showPeriod ? (showQtyPrice ? 6 : 4) : (showQtyPrice ? 5 : 3))} className="p-0">
                           <hr className="border-gray-400 m-0" />
                         </td>
                       </tr>
@@ -734,7 +758,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       {items.map((item, index) => {
                         const isSection = item.variant === 'section'
                         const isActive = activeRowIdx === index
-                        const colSpan = 1 + (showPeriod ? 1 : 0) + (showQtyPrice ? 2 : 0) + 1 + 1
+                        const colSpan = (isSoftwareDev ? 2 : 1) + (showPeriod ? 1 : 0) + (showQtyPrice ? 2 : 0) + 1 + 1
 
                         return (
                           <React.Fragment key={item.id || index}>
@@ -763,51 +787,69 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 </>
                               ) : (
                                 <>
-                                  <td className="py-2 px-1 align-top text-xs leading-relaxed">
-                                    {isActive ? (
-                                      <div>
+                                  {isSoftwareDev && isActive ? (
+                                    <>
+                                      <td className="py-2 px-1 align-top text-xs leading-relaxed w-[35%]">
                                         <textarea
                                           value={item.description}
                                           onChange={(e) => handleDescriptionChange(index, e.target.value)}
                                           onClick={(e) => e.stopPropagation()}
-                                          className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none resize-none mt-1"
-                                          rows={template === 'software_dev' ? 2 : 3}
+                                          className="w-full text-xs font-bold border border-green-500 rounded px-2 py-1 focus:outline-none resize-none mt-1"
+                                          rows={2}
                                           autoFocus
-                                          placeholder={template === 'software_dev' ? 'Nama modul...' : 'Description...'}
+                                          placeholder="Nama modul..."
                                         />
-                                        {template === 'software_dev' && (
+                                      </td>
+                                      <td className="py-2 px-1 align-top text-xs leading-relaxed">
+                                        <textarea
+                                          value={item.scope || ''}
+                                          onChange={(e) => {
+                                            setItems(prev => prev.map((it, i) =>
+                                              i === index ? { ...it, scope: e.target.value } : it
+                                            ))
+                                            markDirty()
+                                          }}
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none resize-none mt-1"
+                                          rows={4}
+                                          placeholder="Skop kerja (sub-items/features)..."
+                                        />
+                                      </td>
+                                    </>
+                                  ) : isSoftwareDev ? (
+                                    <>
+                                      <td className="py-2 px-1 align-top text-xs font-bold w-[35%]">
+                                        {item.description || <span className="text-gray-400 italic font-normal">Click to edit</span>}
+                                      </td>
+                                      <td className="py-2 px-1 align-top text-xs text-gray-600 leading-relaxed">
+                                        {item.scope ? item.scope.split('\n').map((line, i) => <div key={i}>{line}</div>) : ''}
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <td className="py-2 px-1 align-top text-xs leading-relaxed">
+                                      {isActive ? (
+                                        <div>
                                           <textarea
-                                            value={item.scope || ''}
-                                            onChange={(e) => {
-                                              setItems(prev => prev.map((it, i) =>
-                                                i === index ? { ...it, scope: e.target.value } : it
-                                              ))
-                                              markDirty()
-                                            }}
+                                            value={item.description}
+                                            onChange={(e) => handleDescriptionChange(index, e.target.value)}
                                             onClick={(e) => e.stopPropagation()}
                                             className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none resize-none mt-1"
                                             rows={3}
-                                            placeholder="Skop kerja (sub-items/features)..."
+                                            autoFocus
+                                            placeholder="Description..."
                                           />
-                                        )}
-                                      </div>
-                                    ) : (
-                                      <div>
-                                        {item.description ? (
-                                          <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) }} />
-                                        ) : (
-                                          <span className="text-gray-400 italic">Click to edit</span>
-                                        )}
-                                        {template === 'software_dev' && item.scope && (
-                                          <div className="text-[0.6rem] text-gray-500 italic mt-0.5 leading-relaxed">
-                                            {item.scope.split('\n').map((line, i) => (
-                                              <div key={i}>{line}</div>
-                                            ))}
-                                          </div>
-                                        )}
-                                      </div>
-                                    )}
-                                  </td>
+                                        </div>
+                                      ) : (
+                                        <div>
+                                          {item.description ? (
+                                            <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) }} />
+                                          ) : (
+                                            <span className="text-gray-400 italic">Click to edit</span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </td>
+                                  )}
                                   {showPeriod && (
                                     <td className="py-2 px-1 text-center text-xs align-top whitespace-nowrap w-[1%]">
                                       {isActive ? (
@@ -1052,27 +1094,26 @@ const DocumentInlineEditor = ({ id, docType }) => {
                               </td>
                             </tr>
                             <tr>
-                              <td className="text-left text-[0.7rem] text-gray-600 py-0.5 pr-4">Tax</td>
-                              <td className="text-right text-[0.7rem] py-0.5">
+                              <td className="text-left text-[0.7rem] text-gray-600 py-0.5 pr-4 whitespace-nowrap">
+                                Tax
                                 {editingTax ? (
                                   <input
                                     type="number"
-                                    min="0" step="0.01"
-                                    value={doc?.tax || doc?.taxAmount || 0}
-                                    onChange={(e) => {
-                                      const val = parseFloat(e.target.value) || 0
-                                      setDoc(d => ({ ...d, tax: val, taxAmount: val }))
-                                      setIsDirty(true)
-                                    }}
+                                    min="0" max="100" step="0.1"
+                                    value={taxPercent}
+                                    onChange={(e) => { setTaxPercent(parseFloat(e.target.value) || 0); setIsDirty(true) }}
                                     onBlur={() => setEditingTax(false)}
-                                    className="w-20 text-right text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none"
+                                    className="w-14 text-xs border border-green-500 rounded px-1 py-0.5 ml-1 focus:outline-none"
                                     autoFocus
                                   />
                                 ) : (
-                                  <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingTax(true)}>
-                                    {taxAmount > 0 ? formatCurrency(taxAmount) : '—'}
+                                  <span className="cursor-pointer hover:text-green-700 ml-1" onClick={() => setEditingTax(true)}>
+                                    ({taxPercent || 0}%)
                                   </span>
                                 )}
+                              </td>
+                              <td className="text-right text-[0.7rem] py-0.5">
+                                {taxAmount > 0 ? formatCurrency(taxAmount) : '—'}
                               </td>
                             </tr>
                             <tr>
@@ -1152,42 +1193,40 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
         <div className="w-80 bg-white border-l border-gray-200 overflow-y-auto flex-shrink-0">
           <div className="p-5 space-y-5">
-            {isCreateMode && (
-              <div>
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Company</h3>
-                <select
-                  value={selectedCompanyId || ''}
-                  onChange={(e) => {
-                    const comp = companies.find(c => c.id === e.target.value) || {}
-                    setSelectedCompanyId(comp.id || null)
-                    setCompany({
-                      name: comp.name || '',
-                      registration: comp.ssm || '',
-                      address: comp.address || '',
-                      email: comp.email || '',
-                      phone: comp.phone || '',
-                      manager: comp.manager || '',
-                      logo: comp.logo || null,
-                      ...(isInvoice && {
-                        bankacc: comp.bankacc || '',
-                        bankname: comp.bankname || '',
-                        bankholder: comp.bankholder || ''
-                      })
+            <div>
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Company</h3>
+              <select
+                value={selectedCompanyId || ''}
+                onChange={(e) => {
+                  const comp = companies.find(c => c.id === e.target.value) || {}
+                  setSelectedCompanyId(comp.id || null)
+                  setCompany({
+                    name: comp.name || '',
+                    registration: comp.ssm || '',
+                    address: comp.address || '',
+                    email: comp.email || '',
+                    phone: comp.phone || '',
+                    manager: comp.manager || '',
+                    logo: comp.logo || null,
+                    ...(isInvoice && {
+                      bankacc: comp.bankacc || '',
+                      bankname: comp.bankname || '',
+                      bankholder: comp.bankholder || ''
                     })
-                    markDirty()
-                  }}
-                  className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
-                >
-                  <option value="">Select company...</option>
-                  {companies.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
+                  })
+                  markDirty()
+                }}
+                className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+              >
+                <option value="">Select company...</option>
+                {companies.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
             <div>
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer</h3>
-              {isCreateMode ? (
+                {isCreateMode ? (
                 <>
                   <select
                     value={selectedCustomerId || ''}
@@ -1205,6 +1244,15 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
+                  <button
+                    onClick={() => window.open('/customers/new', '_blank')}
+                    className="mt-1.5 text-xs text-green-700 hover:text-green-900 hover:underline flex items-center gap-1"
+                  >
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    Add New Customer
+                  </button>
                   {selectedCustomerId && doc?.customer && (
                     <div className="mt-2 space-y-0.5">
                       <p className="text-xs font-medium text-gray-900">{doc.customer.name}</p>
