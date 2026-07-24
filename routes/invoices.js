@@ -233,7 +233,9 @@ router.post('/', createInvoiceValidation, async (req, res) => {
       ...(item.variant && { variant: item.variant }),
       ...(item.listType && { listType: item.listType }),
       ...(item.spacing && { spacing: item.spacing }),
-      ...(item.unit && { unit: item.unit })
+      ...(item.unit && { unit: item.unit }),
+      ...(item.scope !== undefined && { scope: item.scope }),
+      ...(item.period !== undefined && { period: item.period })
     }});
     const dbItems = Array.isArray(items) ? itemsWithAmounts : { template: items.template, rows: itemsWithAmounts };
 
@@ -358,7 +360,9 @@ router.put('/:id', updateInvoiceValidation, async (req, res) => {
         ...(item.variant && { variant: item.variant }),
         ...(item.listType && { listType: item.listType }),
         ...(item.spacing && { spacing: item.spacing }),
-        ...(item.unit && { unit: item.unit })
+        ...(item.unit && { unit: item.unit }),
+        ...(item.scope !== undefined && { scope: item.scope }),
+        ...(item.period !== undefined && { period: item.period })
       }});
 
       invoiceUpdateData.items = Array.isArray(updateData.items) ? itemsWithAmounts : { template: updateData.items.template, rows: itemsWithAmounts };

@@ -235,7 +235,9 @@ router.post('/', createQuoteValidation, async (req, res) => {
     ...(item.variant && { variant: item.variant }),
     ...(item.listType && { listType: item.listType }),
     ...(item.spacing && { spacing: item.spacing }),
-    ...(item.unit && { unit: item.unit })
+    ...(item.unit && { unit: item.unit }),
+    ...(item.scope !== undefined && { scope: item.scope }),
+    ...(item.period !== undefined && { period: item.period })
   }});
   const dbItems = Array.isArray(items) ? itemsWithAmounts : { template: items.template, rows: itemsWithAmounts };
 
@@ -326,7 +328,9 @@ router.put('/:id', updateQuoteValidation, async (req, res) => {
         ...(item.variant && { variant: item.variant }),
         ...(item.listType && { listType: item.listType }),
         ...(item.spacing && { spacing: item.spacing }),
-        ...(item.unit && { unit: item.unit })
+        ...(item.unit && { unit: item.unit }),
+        ...(item.scope !== undefined && { scope: item.scope }),
+        ...(item.period !== undefined && { period: item.period })
       }});
       const updateTaxRate = typeof updateData.taxRate === 'number' ? (updateData.taxRate / 100) : 0;
       const discPct = parseFloat(updateData.discountPercent || 0);
