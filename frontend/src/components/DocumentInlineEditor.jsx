@@ -147,7 +147,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
           setDocSecondDate(secondDate)
           setItems([{ id: Date.now(), ...QUOTE_TEMPLATES[DEFAULT_TEMPLATE].defaultItem, variant: 'structured', listType: 'ul', spacing: 'normal' }])
           setNotes('')
-          setShowTemplateModal(true)
+          if (!isReceipt) setShowTemplateModal(true)
           setLoading(false)
           return
         }
