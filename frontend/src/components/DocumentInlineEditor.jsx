@@ -213,8 +213,10 @@ const DocumentInlineEditor = ({ id, docType }) => {
               spacing: item.spacing || 'normal'
             })))
           }
-          const loadedSubtotal = (data.items || []).reduce((s, it) => {
+          const itemRows = Array.isArray(rawItems) ? rawItems : (rawItems?.rows || [])
+          const loadedSubtotal = itemRows.reduce((s, it) => {
             if (it.variant === 'section') return s
+            if (it.variant === 'structured' && Number(it.quantity) === 1 && Number(it.unitPrice) === 0 && Number(it.amount) > 0) return s + Number(it.amount)
             return s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)
           }, 0)
           const loadedTaxAmt = Number(data.taxAmount || data.tax || 0)

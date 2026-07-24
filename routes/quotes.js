@@ -442,6 +442,7 @@ router.post('/:id/convert-to-invoice', [
           invoiceNumber,
           date: new Date(),
           dueDate: new Date(dueDate || Date.now() + 30 * 24 * 60 * 60 * 1000), // Default 30 days
+          subject: quote.subject,
           subtotal: quote.subtotal,
           discountPercent: quote.discountPercent,
           discountAmount: quote.discountAmount,
@@ -465,7 +466,7 @@ router.post('/:id/convert-to-invoice', [
 
       let deliveryOrder = null;
       if (wantsDeliveryOrder) {
-        const deliveryDetails = (quote.items || []).map(item => ({
+        const deliveryDetails = getItemRows(quote.items).map(item => ({
           description: item.description,
           quantity: parseFloat(item.quantity),
           unitPrice: parseFloat(item.unitPrice),
@@ -651,15 +652,15 @@ router.get('/:id/pdf', [
       return res.send(html);
     }
 
-    const { generatePdf, needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
-
-    const needsGen = await needsRegeneration('QUOTATION', id);
-
-    if (needsGen) {
-      await generatePdf('QUOTATION', id);
-    }
+    const { getPdfPath } = require('../utils/pdfGenerator');
+    const fs = require('fs');
+    const path = require('path');
 
     const fullPath = getPdfPath('QUOTATION', id);
+    if (!fs.existsSync(fullPath)) {
+      return error(res, 'PDF belum dijana. Sila klik "View PDF" untuk jana semula.');
+    }
+
     const filename = quote?.quoteNumber ? `QUO-${quote.quoteNumber}.pdf` : `quote-${id}.pdf`;
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.sendFile(fullPath);
@@ -786,6 +787,7 @@ router.post('/:id/revise', [
           date: new Date(),
           validUntil: original.validUntil,
           status: 'DRAFT',
+          subject: original.subject,
           items: original.items,
           subtotal: original.subtotal,
           discountPercent: original.discountPercent,
