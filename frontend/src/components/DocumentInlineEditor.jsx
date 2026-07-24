@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DescriptionField } from './FormFields'
 import CurrencyFormat from './CurrencyFormat'
@@ -71,6 +71,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [isDirty, setIsDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeRowIdx, setActiveRowIdx] = useState(null)
+  const activeEditorRef = useRef(null)
   const [qtyEditValue, setQtyEditValue] = useState('')
   const [priceEditValue, setPriceEditValue] = useState('')
   const [editingNotes, setEditingNotes] = useState(false)
@@ -101,6 +102,17 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const paidAmount = Number(doc?.paidAmount) || 0
   const balanceDue = Math.max(total - paidAmount, 0)
   const isPartiallyPaid = !isCreateMode && paidAmount > 0 && balanceDue > 0.005
+
+  useEffect(() => {
+    if (activeRowIdx === null) return
+    const handleMouseDown = (e) => {
+      if (activeEditorRef.current && !activeEditorRef.current.contains(e.target)) {
+        setActiveRowIdx(null)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    return () => document.removeEventListener('mousedown', handleMouseDown)
+  }, [activeRowIdx])
 
   useEffect(() => {
     const init = async () => {
@@ -694,7 +706,10 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 <>
                                   <td className="py-2 px-1 align-top text-xs leading-relaxed">
                                     {isActive ? (
-                                      <div onClick={(e) => e.stopPropagation()}>
+                                      <div
+                                        ref={activeEditorRef}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
                                         <DescriptionField
                                           value={item.description}
                                           onChange={(e) => handleDescriptionChange(index, e.target.value)}
