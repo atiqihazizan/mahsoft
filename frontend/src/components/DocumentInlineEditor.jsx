@@ -25,7 +25,8 @@ const renderMarkdown = (text) => {
   if (!text) return ''
   const patterns = [
     { regex: /\*\*([^*]+)\*\*/g, wrap: '<strong>$1</strong>' },
-    { regex: /\*([^*]+)\*/g, wrap: '<em>$1</em>' },
+    { regex: /\*([^*\n]+)\*/g, wrap: '<em>$1</em>' },
+    { regex: /_([^_\n]+)_/g, wrap: '<em>$1</em>' },
     { regex: /~~([^~]+)~~/g, wrap: '<del>$1</del>' },
     { regex: /`([^`]+)`/g, wrap: '<code>$1</code>' }
   ]
@@ -693,15 +694,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 <>
                                   <td className="py-2 px-1 align-top text-xs leading-relaxed">
                                     {isActive ? (
-                                      <textarea
-                                        value={item.description}
-                                        onChange={(e) => handleDescriptionChange(index, e.target.value)}
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none resize-none mt-1"
-                                        rows={3}
-                                        autoFocus
-                                        placeholder="Description..."
-                                      />
+                                      <div onClick={(e) => e.stopPropagation()}>
+                                        <DescriptionField
+                                          value={item.description}
+                                          onChange={(e) => handleDescriptionChange(index, e.target.value)}
+                                          placeholder="Description..."
+                                          minHeight={60}
+                                        />
+                                      </div>
                                     ) : item.description ? (
                                       <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) }} />
                                     ) : (
