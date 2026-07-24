@@ -1120,67 +1120,16 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
         <div className="w-80 bg-white border-l border-gray-200 overflow-y-auto flex-shrink-0">
           <div className="p-5 space-y-5">
-            {isCreateMode && (
+            {!isCreateMode && (
               <div>
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Company</h3>
-                <select
-                  value={selectedCompanyId || ''}
-                  onChange={(e) => {
-                    const comp = companies.find(c => c.id === e.target.value) || {}
-                    setSelectedCompanyId(comp.id || null)
-                    setCompany({
-                      name: comp.name || '',
-                      registration: comp.ssm || '',
-                      address: comp.address || '',
-                      email: comp.email || '',
-                      phone: comp.phone || '',
-                      manager: comp.manager || '',
-                      logo: comp.logo || null,
-                      ...(isInvoice && {
-                        bankacc: comp.bankacc || '',
-                        bankname: comp.bankname || '',
-                        bankholder: comp.bankholder || ''
-                      })
-                    })
-                    markDirty()
-                  }}
-                  className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
-                >
-                  <option value="">Select company...</option>
-                  {companies.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer</h3>
+                <p className="text-sm font-medium text-gray-900">{doc?.customer?.name}</p>
+                {doc?.customer?.address && <p className="text-xs text-gray-500 mt-0.5">{doc.customer.address}</p>}
+                {doc?.customer?.phone && <p className="text-xs text-gray-500 mt-0.5">Tel: {doc.customer.phone}</p>}
+                {doc?.customer?.mobile && <p className="text-xs text-gray-500">Mobile: {doc.customer.mobile}</p>}
+                {doc?.customer?.attn && <p className="text-xs text-gray-500 mt-0.5">Attn: {doc.customer.attn}</p>}
               </div>
             )}
-            <div>
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer</h3>
-              {isCreateMode ? (
-                <>
-                  <CustomerSearchDropdown
-                    customers={customers}
-                    onSelect={(cust) => { handleCustomerSelect(cust) }}
-                    onAddNew={() => setShowAddCustomerModal(true)}
-                  />
-                  {selectedCustomerId && doc?.customer && (
-                    <div className="mt-2 space-y-0.5">
-                      <p className="text-xs font-medium text-gray-900">{doc.customer.name}</p>
-                      {doc.customer.address && <p className="text-xs text-gray-500">{doc.customer.address}</p>}
-                      {doc.customer.phone && <p className="text-xs text-gray-500">Tel: {doc.customer.phone}</p>}
-                      {doc.customer.mobile && <p className="text-xs text-gray-500">Mobile: {doc.customer.mobile}</p>}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-medium text-gray-900">{doc?.customer?.name}</p>
-                  {doc?.customer?.address && <p className="text-xs text-gray-500 mt-0.5">{doc.customer.address}</p>}
-                  {doc?.customer?.phone && <p className="text-xs text-gray-500 mt-0.5">Tel: {doc.customer.phone}</p>}
-                  {doc?.customer?.mobile && <p className="text-xs text-gray-500">Mobile: {doc.customer.mobile}</p>}
-                  {doc?.customer?.attn && <p className="text-xs text-gray-500 mt-0.5">Attn: {doc.customer.attn}</p>}
-                </>
-              )}
-            </div>
 
             <div>
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Dates</h3>
