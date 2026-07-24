@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import { Navbar, MDBCard, MDBButton, Footer, PrintA4 } from '../components'
-import usePrintPreview from '../hooks/usePrintPreview'
+import { Navbar, MDBCard, MDBButton, Footer } from '../components'
 
 const PageLayout = ({
   // Header props
@@ -49,18 +48,6 @@ const PageLayout = ({
       window.location.href = newItemLink
     }
   }
-
-  // Preview state dikongsi untuk pages (table) melalui Outlet context
-  const [previewRequest, setPreviewRequest] = useState(null)
-  const { data: preview, loading: previewLoading, error: previewError } = usePrintPreview(
-    previewRequest?.type,
-    previewRequest?.id
-  )
-
-  const onPreview = (type, id) => {
-    setPreviewRequest({ type, id })
-  }
-  const closePreview = () => setPreviewRequest(null)
 
   return (
     // <div className={`min-h-screen bg-gray-50 flex flex-col ${className}`} {...props}>
@@ -181,30 +168,11 @@ const PageLayout = ({
             </div>
           </div>
         ) : (
-          <Outlet context={{ onPreview, preview, previewLoading, previewError, closePreview }} />
+          <Outlet />
         )}
       </main>
 
       <Footer />
-      <PrintA4
-        documentType={preview?.documentType || previewRequest?.type || ''}
-        customer={preview?.customer || {}}
-        documentNumber={preview?.documentNumber || ''}
-        date={preview?.date || ''}
-        validUntil={preview?.validUntil || ''}
-        items={preview?.items || []}
-        subtotal={preview?.subtotal || 0}
-        tax={preview?.tax || 0}
-        total={preview?.total || 0}
-        company={preview?.company || {}}
-        bank={preview?.bank || {}}
-        issuedBy={preview?.issuedBy || preview?.company?.manager || ''}
-        notes={preview?.notes || ''}
-        loading={previewLoading}
-        error={previewError}
-        previewData={preview}
-        setPreviewRequest={setPreviewRequest}
-      />
     </div>
   )
 }

@@ -7,13 +7,6 @@ const { success, error, notFound, badRequest } = require('../utils/response');
 const { handleValidationErrors } = require('../middleware/validation');
 const { generateQuoteNumber, generateInvoiceNumber } = require('../utils/numberGenerator');
 
-// Helper untuk extract rows dari items (sama ada array atau { template, rows })
-const getItemRows = (items) => {
-  if (Array.isArray(items)) return items
-  if (items && typeof items === 'object' && Array.isArray(items.rows)) return items.rows
-  return []
-}
-
 // Validation rules
 const createQuoteValidation = [
   body('companyId').notEmpty().withMessage('ID syarikat diperlukan'),
@@ -23,17 +16,7 @@ const createQuoteValidation = [
   body('date').isISO8601().withMessage('Format tarikh tidak sah'),
   body('validUntil').isISO8601().withMessage('Format tarikh sah hingga tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
-  body('items').custom((value) => {
-    if (Array.isArray(value)) {
-      if (value.length < 1) throw new Error('Butiran sebut harga diperlukan')
-      return true
-    }
-    if (value && typeof value === 'object' && value.template && Array.isArray(value.rows)) {
-      if (value.rows.length < 1) throw new Error('Butiran sebut harga diperlukan')
-      return true
-    }
-    throw new Error('Format butiran tidak sah')
-  }),
+  body('items').isArray({ min: 1 }).withMessage('Butiran sebut harga diperlukan'),
   handleValidationErrors
 ];
 
@@ -47,17 +30,7 @@ const updateQuoteValidation = [
   body('validUntil').optional().isISO8601().withMessage('Format tarikh sah hingga tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
   body('status').optional().isIn(['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'DUMMY']).withMessage('Status tidak sah'),
-  body('items').optional().custom((value) => {
-    if (Array.isArray(value)) {
-      if (value.length < 1) throw new Error('Butiran sebut harga diperlukan')
-      return true
-    }
-    if (value && typeof value === 'object' && value.template && Array.isArray(value.rows)) {
-      if (value.rows.length < 1) throw new Error('Butiran sebut harga diperlukan')
-      return true
-    }
-    throw new Error('Format butiran tidak sah')
-  }),
+  body('items').optional().isArray({ min: 1 }).withMessage('Butiran sebut harga diperlukan'),
   handleValidationErrors
 ];
 
@@ -218,15 +191,13 @@ router.post('/', createQuoteValidation, async (req, res) => {
   const inputTaxRate = typeof req.body.taxRate === 'number' ? (req.body.taxRate / 100) : 0.06;
   const discPct = parseFloat(discountPercent || 0);
   const discAmt = parseFloat(discountAmount || 0);
-  const rows = getItemRows(items);
-    const { subtotal, taxAmount, total } = calculateTotals(rows, inputTaxRate, discPct, discAmt);
+  const { subtotal, taxAmount, total } = calculateTotals(items, inputTaxRate, discPct, discAmt);
 
     // Prepare items data with calculated amounts
-  const itemsWithAmounts = rows.map(item => {
-    const qty = parseFloat(item.quantity);
-    const price = parseFloat(item.unitPrice);
-    const computedAmount = qty * price;
-    const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : computedAmount;
+  const itemsWithAmounts = items.map(item => {
+    const qty = parseFloat(item.quantity) || 0;
+    const price = parseFloat(item.unitPrice) || 0;
+    const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : qty * price;
     return {
     description: item.description,
     quantity: qty,
@@ -239,7 +210,6 @@ router.post('/', createQuoteValidation, async (req, res) => {
     ...(item.scope !== undefined && { scope: item.scope }),
     ...(item.period !== undefined && { period: item.period })
   }});
-  const dbItems = Array.isArray(items) ? itemsWithAmounts : { template: items.template, rows: itemsWithAmounts };
 
     // Create quote with items
     const quote = await prisma.quote.create({
@@ -255,7 +225,7 @@ router.post('/', createQuoteValidation, async (req, res) => {
         taxAmount: parseFloat(taxAmount),
         total: parseFloat(total),
         notes,
-        items: dbItems,
+        items: itemsWithAmounts,
         companyId,
         userId,
         customerId
@@ -313,13 +283,12 @@ router.put('/:id', updateQuoteValidation, async (req, res) => {
 
     // If items provided, recalc totals and map amounts
     let recalculatedFields = {};
-    const incomingRows = updateData.items ? getItemRows(updateData.items) : null;
-    if (incomingRows && incomingRows.length > 0) {
+    const incomingRows = Array.isArray(updateData.items) && updateData.items.length > 0 ? updateData.items : null;
+    if (incomingRows) {
       const itemsWithAmounts = incomingRows.map((item) => {
-        const qty = parseFloat(item.quantity);
-        const price = parseFloat(item.unitPrice);
-        const computedAmount = qty * price;
-        const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : computedAmount;
+        const qty = parseFloat(item.quantity) || 0;
+        const price = parseFloat(item.unitPrice) || 0;
+        const amount = (qty === 1 && price === 0 && parseFloat(item.amount) > 0) ? parseFloat(item.amount) : qty * price;
         return {
         description: item.description,
         quantity: qty,
@@ -336,9 +305,8 @@ router.put('/:id', updateQuoteValidation, async (req, res) => {
       const discPct = parseFloat(updateData.discountPercent || 0);
       const discAmt = parseFloat(updateData.discountAmount || 0);
       const { subtotal, taxAmount, total } = calculateTotals(itemsWithAmounts, updateTaxRate, discPct, discAmt);
-      const dbItems = Array.isArray(updateData.items) ? itemsWithAmounts : { template: updateData.items.template, rows: itemsWithAmounts };
       recalculatedFields = {
-        items: dbItems,
+        items: itemsWithAmounts,
         subtotal: parseFloat(subtotal),
         discountPercent: discPct,
         discountAmount: discPct > 0 ? parseFloat(subtotal) * discPct / 100 : discAmt,
