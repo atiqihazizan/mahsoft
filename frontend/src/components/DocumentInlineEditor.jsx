@@ -168,7 +168,7 @@ const AddCustomerModal = ({ onClose, onCreated }) => {
 const DocumentInlineEditor = ({ id, docType }) => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const isCreateMode = !id
+  const isCreateMode = !id || id === 'new'
   const isInvoice = docType === 'INVOICE'
   const isReceipt = docType === 'RECEIPT'
 
@@ -219,6 +219,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState(null)
   const [company, setCompany] = useState(null)
+  const [editingCompany, setEditingCompany] = useState(false)
 
   const subtotal = items.reduce((sum, item) => {
     if (item.variant === 'section') return sum
@@ -412,6 +413,27 @@ const DocumentInlineEditor = ({ id, docType }) => {
     setSelectedCustomerId(cust.id)
     setDoc(prev => ({ ...prev, customer: cust }))
     setEditingCustomer(false)
+    markDirty()
+  }
+
+  const handleCompanySelect = (compId) => {
+    const comp = companies.find(c => c.id === compId) || {}
+    setSelectedCompanyId(comp.id || null)
+    setCompany({
+      name: comp.name || '',
+      registration: comp.ssm || '',
+      address: comp.address || '',
+      email: comp.email || '',
+      phone: comp.phone || '',
+      manager: comp.manager || '',
+      logo: comp.logo || null,
+      ...(isInvoice && {
+        bankacc: comp.bankacc || '',
+        bankname: comp.bankname || '',
+        bankholder: comp.bankholder || ''
+      })
+    })
+    setEditingCompany(false)
     markDirty()
   }
 
@@ -631,16 +653,34 @@ const DocumentInlineEditor = ({ id, docType }) => {
                         />
                       </td>
                       <td className="align-top pl-1" style={{ width: '70%' }}>
-                        <h1 className="text-lg font-bold text-gray-800 m-0" style={{ fontFamily: 'Audiowide, sans-serif' }}>
-                          {company?.name || ''}
-                          <span className="text-xs text-gray-500 pl-1" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 400 }}>
-                            {company?.registration || ''}
-                          </span>
-                        </h1>
-                        <div className="mt-1" style={{ lineHeight: 1.5 }}>
-                          <p className="text-[0.65rem] text-gray-700 m-0 whitespace-nowrap">{company?.address || ''}</p>
-                          <p className="text-[0.65rem] text-gray-700 m-0">Email: {company?.email || ''} Phone: {company?.phone || ''}</p>
-                        </div>
+                        {editingCompany ? (
+                          <div onClick={e => e.stopPropagation()}>
+                            <select
+                              value={selectedCompanyId || ''}
+                              onChange={e => handleCompanySelect(e.target.value)}
+                              autoFocus
+                              onBlur={() => setEditingCompany(false)}
+                              className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-green-500"
+                            >
+                              {companies.map(c => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div className={isCreateMode ? 'cursor-pointer group' : ''} onClick={() => isCreateMode && setEditingCompany(true)}>
+                            <h1 className="text-lg font-bold text-gray-800 m-0 group-hover:text-green-700" style={{ fontFamily: 'Audiowide, sans-serif' }}>
+                              {company?.name || ''}
+                              <span className="text-xs text-gray-500 pl-1" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 400 }}>
+                                {company?.registration || ''}
+                              </span>
+                            </h1>
+                            <div className="mt-1" style={{ lineHeight: 1.5 }}>
+                              <p className="text-[0.65rem] text-gray-700 m-0 whitespace-nowrap">{company?.address || ''}</p>
+                              <p className="text-[0.65rem] text-gray-700 m-0">Email: {company?.email || ''} Phone: {company?.phone || ''}</p>
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td className="align-top text-right p-0">
                         <h1 className="text-base font-bold text-gray-800 m-0 text-center" style={{ fontFamily: 'Audiowide, sans-serif' }}>
@@ -801,24 +841,42 @@ const DocumentInlineEditor = ({ id, docType }) => {
                             <tr
                               className={`group ${isActive ? 'bg-green-50' : 'hover:bg-gray-50'} ${isSection ? 'bg-gray-50' : ''} cursor-pointer`}
                               onClick={() => {
-                                if (!isSection) {
-                                  setActiveRowIdx(isActive ? null : index)
-                                  if (!isActive) {
-                                    setQtyEditValue(String(item.quantity))
-                                    setPriceEditValue(String(item.unitPrice))
-                                  }
+                                setActiveRowIdx(isActive ? null : index)
+                                if (!isActive && !isSection) {
+                                  setQtyEditValue(String(item.quantity))
+                                  setPriceEditValue(String(item.unitPrice))
                                 }
                               }}
                             >
                               {isSection ? (
                                 <>
                                   <td className="py-2 px-1 align-top text-xs leading-relaxed font-bold text-sm" colSpan={(showQtyPrice || activeRowIdx !== null) ? 4 : 2}>
-                                    <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) || 'Section' }} />
+                                    {isActive ? (
+                                      <input
+                                        autoFocus
+                                        value={item.description}
+                                        onChange={(e) => handleDescriptionChange(index, e.target.value)}
+                                        onClick={(e) => e.stopPropagation()}
+                                        onBlur={() => setActiveRowIdx(null)}
+                                        placeholder="Section title..."
+                                        className="w-full font-bold text-xs border border-green-500 rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
+                                      />
+                                    ) : (
+                                      <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) || '<span class="text-gray-400 italic font-normal">Click to edit section</span>' }} />
+                                    )}
                                   </td>
                                   <td className="py-2 px-1 text-right text-xs align-top whitespace-nowrap w-[1%] font-semibold">
                                     <span className="text-gray-300">-</span>
                                   </td>
-                                  <td className="py-2 px-1 text-center align-top w-6" />
+                                  <td className="py-2 px-1 text-center align-top w-6">
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); handleDeleteItem(index) }}
+                                      className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity text-sm leading-none"
+                                      title="Delete section"
+                                    >
+                                      ×
+                                    </button>
+                                  </td>
                                 </>
                               ) : (
                                 <>
