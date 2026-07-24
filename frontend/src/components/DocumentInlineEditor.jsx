@@ -639,12 +639,12 @@ const DocumentInlineEditor = ({ id, docType }) => {
                         <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
                           DESCRIPTION
                         </th>
-                        {showQtyPrice && (
+                        {(showQtyPrice || activeRowIdx !== null) && (
                           <th className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             QTY
                           </th>
                         )}
-                        {showQtyPrice && (
+                        {(showQtyPrice || activeRowIdx !== null) && (
                           <th className="text-right font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             PRICE
                           </th>
@@ -681,7 +681,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                             >
                               {isSection ? (
                                 <>
-                                  <td className="py-2 px-1 align-top text-xs leading-relaxed font-bold text-sm" colSpan={showQtyPrice ? 4 : 2}>
+                                  <td className="py-2 px-1 align-top text-xs leading-relaxed font-bold text-sm" colSpan={(showQtyPrice || activeRowIdx !== null) ? 4 : 2}>
                                     <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) || 'Section' }} />
                                   </td>
                                   <td className="py-2 px-1 text-right text-xs align-top whitespace-nowrap w-[1%] font-semibold">
@@ -708,7 +708,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                       <span className="text-gray-400 italic">Click to edit</span>
                                     )}
                                   </td>
-                                  {showQtyPrice && (
+                                  {(showQtyPrice || isActive) && (
                                     <td className="py-2 px-1 text-center text-xs align-top whitespace-nowrap w-[1%]">
                                       {isActive ? (
                                         <input
@@ -731,7 +731,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                       )}
                                     </td>
                                   )}
-                                  {showQtyPrice && (
+                                  {(showQtyPrice || isActive) && (
                                     <td className="py-2 px-1 text-right text-xs align-top whitespace-nowrap w-[1%]">
                                       {isActive ? (
                                         <input
