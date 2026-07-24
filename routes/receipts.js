@@ -113,49 +113,6 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/v1/receipts/:id/html - Papar HTML template resit (preview sebelum PDF)
-router.get('/:id/html', async (req, res) => {
-  try {
-    const { generateReceiptHTML } = require('../utils/pdfTemplate')
-    const path = require('path')
-
-    const receipt = await prisma.receipt.findUnique({
-      where: { id: req.params.id },
-      include: { customer: true, company: true }
-    })
-
-    if (!receipt) return res.status(404).send('Receipt not found')
-
-    const LOGO_PATH = path.join(__dirname, '..', 'public', 'logo', 'logo.png')
-    const logoData = fs.existsSync(LOGO_PATH)
-      ? `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`
-      : ''
-
-    const html = generateReceiptHTML({
-      company: { ...receipt.company, registration: receipt.company?.ssm },
-      customer: receipt.customer,
-      documentNumber: receipt.receiptNumber,
-      date: receipt.date,
-      items: receipt.items || [],
-      subtotal: Number(receipt.subtotal) || 0,
-      discountPercent: Number(receipt.discountPercent) || 0,
-      discountAmount: Number(receipt.discountAmount) || 0,
-      discountLabel: receipt.discountLabel || '',
-      tax: Number(receipt.taxAmount) || 0,
-      total: Number(receipt.total) || 0,
-      notes: receipt.notes || '',
-      issuedBy: receipt.issuedBy || receipt.company?.manager,
-      logoData,
-      audiowideFontPath: `http://localhost:${process.env.PORT || 5001}/fonts/Audiowide-Regular.ttf`
-    })
-
-    res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(html)
-  } catch (err) {
-    res.status(500).send(`<pre>${err.message}\n${err.stack}</pre>`)
-  }
-})
-
 // GET /api/v1/receipts/:id - Dapatkan resit mengikut ID
 router.get('/:id', [
   param('id').isString().withMessage('ID tidak sah'),
@@ -435,22 +392,6 @@ router.delete('/:id', [
   } catch (err) {
     console.error('Error deleting receipt:', err);
     error(res, 'Ralat memadam resit');
-  }
-});
-
-// POST /api/v1/receipts/:id/pdf - Generate PDF untuk resit (backend-rendered)
-router.post('/:id/pdf', [
-  param('id').isString().withMessage('ID tidak sah'),
-  handleValidationErrors
-], async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { generatePdf } = require('../utils/pdfGenerator');
-    const pdfPath = await generatePdf('RECEIPT', id);
-    success(res, { pdfPath }, 'PDF berjaya dijana');
-  } catch (err) {
-    console.error('Error generating receipt PDF:', err);
-    error(res, 'Ralat menjana PDF');
   }
 });
 

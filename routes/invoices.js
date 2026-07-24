@@ -648,22 +648,6 @@ router.post('/:id/convert-to-delivery-order', [
   }
 });
 
-// POST /api/v1/invoices/:id/pdf - Generate PDF untuk invoice
-router.post('/:id/pdf', [
-  param('id').isString().withMessage('ID tidak sah'),
-  handleValidationErrors
-], async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { generatePdf } = require('../utils/pdfGenerator');
-    const pdfPath = await generatePdf('INVOICE', id);
-    success(res, { pdfPath }, 'PDF berjaya dijana');
-  } catch (err) {
-    console.error('Error generating invoice PDF:', err);
-    error(res, 'Ralat menjana PDF');
-  }
-});
-
 // POST /api/v1/invoices/:id/pdf-from-html - Generate PDF dari frontend HTML
 router.post('/:id/pdf-from-html', [
   param('id').isString().withMessage('ID tidak sah'),
@@ -696,15 +680,13 @@ router.get('/:id/pdf', [
 ], async (req, res) => {
   try {
     const { id } = req.params;
-    const { generatePdf, needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
-
-    const needsGen = await needsRegeneration('INVOICE', id);
-
-    if (needsGen) {
-      await generatePdf('INVOICE', id);
-    }
+    const { getPdfPath } = require('../utils/pdfGenerator');
 
     const fullPath = getPdfPath('INVOICE', id);
+    if (!require('fs').existsSync(fullPath)) {
+      return error(res, 'PDF belum dijana. Sila klik "View PDF" untuk jana semula.');
+    }
+
     const invoice = await prisma.invoice.findUnique({ where: { id }, select: { invoiceNumber: true } });
     const filename = invoice?.invoiceNumber ? `INV-${invoice.invoiceNumber}.pdf` : `invoice-${id}.pdf`;
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
@@ -734,11 +716,10 @@ router.post('/:id/email', [
     const recipient = to || invoice.customer?.email;
     if (!recipient) return badRequest(res, 'Sila masukkan alamat emel penerima');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('INVOICE', id);
-    const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('INVOICE', id);
+    if (!require('fs').existsSync(pdfPath)) {
+      return badRequest(res, 'PDF belum dijana. Sila jana PDF dari halaman invois dahulu.');
     }
 
     const { sendEmail } = require('../utils/email');
@@ -776,11 +757,10 @@ router.post('/:id/whatsapp', [
 
     if (!invoice) return notFound(res, 'Invois tidak ditemui');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('INVOICE', id);
-    const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('INVOICE', id);
+    if (!require('fs').existsSync(pdfPath)) {
+      return badRequest(res, 'PDF belum dijana. Sila jana PDF dari halaman invois dahulu.');
     }
 
     const { getStatus, sendPdf, waitForQrCode } = require('../utils/whatsappClient');
