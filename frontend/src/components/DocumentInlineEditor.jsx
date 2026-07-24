@@ -38,6 +38,133 @@ const renderMarkdown = (text) => {
   }).join('')
 }
 
+const CustomerSearchDropdown = ({ customers, onSelect, onAddNew, autoFocus }) => {
+  const [search, setSearch] = useState('')
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  const filtered = customers.filter(c =>
+    c.name.toLowerCase().includes(search.toLowerCase())
+  )
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
+
+  return (
+    <div ref={ref} className="relative">
+      <input
+        value={search}
+        onChange={e => { setSearch(e.target.value); setOpen(true) }}
+        onFocus={() => setOpen(true)}
+        placeholder="Search customer..."
+        autoFocus={autoFocus}
+        className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-green-500"
+      />
+      {open && (
+        <div className="absolute z-50 w-full bg-white border border-gray-200 rounded shadow-lg mt-0.5 max-h-52 overflow-y-auto">
+          {filtered.length > 0 ? filtered.map(c => (
+            <div
+              key={c.id}
+              className="px-2 py-1.5 text-xs cursor-pointer hover:bg-green-50"
+              onMouseDown={() => { onSelect(c); setOpen(false); setSearch('') }}
+            >
+              <span className="font-medium">{c.name}</span>
+              {c.email && <span className="text-gray-400 ml-1">· {c.email}</span>}
+            </div>
+          )) : (
+            <div className="px-2 py-2 text-xs text-gray-400 text-center">No customers found</div>
+          )}
+          <div
+            className="px-2 py-1.5 text-xs text-green-600 font-semibold cursor-pointer hover:bg-green-50 border-t border-gray-100 flex items-center gap-1"
+            onMouseDown={() => { onAddNew(); setOpen(false) }}
+          >
+            + Add New Customer
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const AddCustomerModal = ({ onClose, onCreated }) => {
+  const [form, setForm] = useState({ name: '', email: '', phone: '', mobile: '', address: '', attn: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const set = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.name.trim()) { setError('Customer name is required'); return }
+    setSaving(true)
+    setError('')
+    try {
+      const res = await customersAPI.create(form)
+      const newCust = res?.data?.customer || res?.data
+      onCreated(newCust)
+      onClose()
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Failed to create customer')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inputCls = "w-full text-xs border border-gray-300 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+  const labelCls = "block text-xs font-medium text-gray-600 mb-0.5"
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-bold text-gray-800">Add New Customer</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
+        </div>
+        {error && <p className="text-xs text-red-500 mb-3">{error}</p>}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className={labelCls}>Name <span className="text-red-500">*</span></label>
+            <input autoFocus value={form.name} onChange={set('name')} className={inputCls} placeholder="Customer name" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Phone</label>
+              <input value={form.phone} onChange={set('phone')} className={inputCls} placeholder="Phone" />
+            </div>
+            <div>
+              <label className={labelCls}>Mobile</label>
+              <input value={form.mobile} onChange={set('mobile')} className={inputCls} placeholder="Mobile" />
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Email</label>
+            <input type="email" value={form.email} onChange={set('email')} className={inputCls} placeholder="email@example.com" />
+          </div>
+          <div>
+            <label className={labelCls}>Address</label>
+            <textarea value={form.address} onChange={set('address')} className={inputCls + ' resize-none'} rows={2} placeholder="Full address" />
+          </div>
+          <div>
+            <label className={labelCls}>Attn</label>
+            <input value={form.attn} onChange={set('attn')} className={inputCls} placeholder="e.g. En. Ahmad" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-gray-600 border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
+            <button type="submit" disabled={saving} className="px-4 py-1.5 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700 disabled:opacity-50">
+              {saving ? 'Saving...' : 'Save Customer'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 const DocumentInlineEditor = ({ id, docType }) => {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -84,6 +211,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [customers, setCustomers] = useState([])
   const [selectedCustomerId, setSelectedCustomerId] = useState(null)
   const [editingCustomer, setEditingCustomer] = useState(false)
+  const [showAddCustomerModal, setShowAddCustomerModal] = useState(false)
   const [docDate, setDocDate] = useState('')
   const [docSecondDate, setDocSecondDate] = useState('')
   const [editingDate, setEditingDate] = useState(false)
@@ -279,16 +407,17 @@ const DocumentInlineEditor = ({ id, docType }) => {
     markDirty()
   }
 
-  const handleCustomerSelect = (e) => {
-    const custId = e.target.value
-    if (!custId) return
-    setSelectedCustomerId(custId)
-    const selected = customers.find(c => String(c.id) === String(custId))
-    if (selected) {
-      setDoc(prev => ({ ...prev, customer: selected }))
-    }
+  const handleCustomerSelect = (cust) => {
+    if (!cust) return
+    setSelectedCustomerId(cust.id)
+    setDoc(prev => ({ ...prev, customer: cust }))
     setEditingCustomer(false)
     markDirty()
+  }
+
+  const handleCustomerCreated = (newCust) => {
+    setCustomers(prev => [...prev, newCust])
+    handleCustomerSelect(newCust)
   }
 
   const handleDateChange = (value) => {
@@ -530,23 +659,12 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       <td className="w-1/2 align-top">
                         {editingCustomer ? (
                           <div>
-                            <select
-                              value={selectedCustomerId || ''}
-                              onChange={handleCustomerSelect}
-                              className="w-full text-xs border border-green-500 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-green-500"
+                            <CustomerSearchDropdown
+                              customers={customers}
+                              onSelect={(cust) => { handleCustomerSelect(cust); setEditingCustomer(false) }}
+                              onAddNew={() => { setShowAddCustomerModal(true); setEditingCustomer(false) }}
                               autoFocus
-                            >
-                              <option value="">Select customer...</option>
-                              {customers.map(c => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
-                              ))}
-                            </select>
-                            <button
-                              onClick={() => setEditingCustomer(false)}
-                              className="mt-1 px-2 py-0.5 text-xs font-medium text-white bg-green-600 rounded hover:bg-green-700 transition-colors"
-                            >
-                              Done
-                            </button>
+                            />
                           </div>
                         ) : (
                           <div className="cursor-pointer group" onClick={() => setEditingCustomer(true)}>
@@ -1039,22 +1157,11 @@ const DocumentInlineEditor = ({ id, docType }) => {
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer</h3>
               {isCreateMode ? (
                 <>
-                  <select
-                    value={selectedCustomerId || ''}
-                    onChange={(e) => {
-                      const cust = customers.find(c => c.id === e.target.value)
-                      if (!cust) { setSelectedCustomerId(null); setDoc(prev => ({ ...prev, customer: null })); return }
-                      setSelectedCustomerId(cust.id)
-                      setDoc(prev => ({ ...prev, customer: cust }))
-                      markDirty()
-                    }}
-                    className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
-                  >
-                    <option value="">Select customer...</option>
-                    {customers.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <CustomerSearchDropdown
+                    customers={customers}
+                    onSelect={(cust) => { handleCustomerSelect(cust) }}
+                    onAddNew={() => setShowAddCustomerModal(true)}
+                  />
                   {selectedCustomerId && doc?.customer && (
                     <div className="mt-2 space-y-0.5">
                       <p className="text-xs font-medium text-gray-900">{doc.customer.name}</p>
@@ -1218,6 +1325,12 @@ const DocumentInlineEditor = ({ id, docType }) => {
           </div>
         </div>
       </div>
+      {showAddCustomerModal && (
+        <AddCustomerModal
+          onClose={() => setShowAddCustomerModal(false)}
+          onCreated={handleCustomerCreated}
+        />
+      )}
     </div>
   )
 }
