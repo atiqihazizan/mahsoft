@@ -6,7 +6,7 @@ import DateFormat from './DateFormat'
 import StatusBadge from './StatusBadge'
 import { customersAPI, companiesAPI, invoicesAPI, quotesAPI, receiptsAPI } from '../utils/apiClient'
 import { useAuth } from '../contexts/AuthContext'
-import { QUOTE_TEMPLATES, DEFAULT_TEMPLATE } from '../config/quoteTemplates'
+import { DOCUMENT_TEMPLATES, PDF_COLUMNS, DEFAULT_TEMPLATE } from '../config/documentTemplates'
 
 const formatDate = (date) => {
   if (!date) return ''
@@ -97,10 +97,10 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [company, setCompany] = useState(null)
   const [taxPercent, setTaxPercent] = useState(0)
 
+  const tmplConfig = DOCUMENT_TEMPLATES[template] || DOCUMENT_TEMPLATES[DEFAULT_TEMPLATE]
   const subtotal = items.reduce((sum, item) => {
     if (item.variant === 'section') return sum
-    if (template === 'software_dev') return sum + (Number(item.amount) || 0)
-    return sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)
+    return sum + (tmplConfig.calculateAmount(item) || 0)
   }, 0)
   const taxAmount = (subtotal * (taxPercent || 0)) / 100
   const discountAmount = doc ? Number(doc.discountAmount || 0) : 0
@@ -145,7 +145,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
           const secondDate = new Date(Date.now() + 30*24*60*60*1000).toISOString().slice(0, 10)
           setDocDate(today)
           setDocSecondDate(secondDate)
-          setItems([{ id: Date.now(), ...QUOTE_TEMPLATES[DEFAULT_TEMPLATE].defaultItem, variant: 'structured', listType: 'ul', spacing: 'normal' }])
+          setItems([{ id: Date.now(), ...DOCUMENT_TEMPLATES[DEFAULT_TEMPLATE].defaultItem, variant: 'structured', listType: 'ul', spacing: 'normal' }])
           setNotes('')
           if (!isReceipt) setShowTemplateModal(true)
           setLoading(false)
@@ -274,7 +274,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   }
 
   const handleAddItem = () => {
-    const tmpl = QUOTE_TEMPLATES[template]
+    const tmpl = DOCUMENT_TEMPLATES[template]
     setItems(prev => [...prev, {
       id: Date.now(),
       ...tmpl.defaultItem,
@@ -399,10 +399,52 @@ const DocumentInlineEditor = ({ id, docType }) => {
     try {
       const el = docRef.current
       if (!el) throw new Error('Document element not found')
+
+      const clone = el.cloneNode(true)
+
+      const headerRow = clone.querySelector('thead tr')
+      const colPositions = []
+      if (headerRow) {
+        headerRow.querySelectorAll('th').forEach(th => {
+          colPositions.push(th.getAttribute('data-col-key') || '')
+        })
+      }
+
+      clone.querySelectorAll('tr').forEach(row => {
+        const cells = row.querySelectorAll('th, td')
+        cells.forEach((cell, i) => {
+          const key = colPositions[i]
+          if (key && !PDF_COLUMNS.includes(key)) {
+            cell.style.display = 'none'
+          }
+        })
+      })
+
+      clone.querySelectorAll('input, textarea, select, button').forEach(el => {
+        if (el.tagName === 'BUTTON' || el.tagName === 'svg' || el.tagName === 'path') {
+          el.style.display = 'none'
+          return
+        }
+        const span = document.createElement('span')
+        if (el.tagName === 'SELECT') {
+          span.textContent = el.options[el.selectedIndex]?.text || el.value
+        } else if (el.type === 'date') {
+          span.textContent = el.value
+        } else {
+          span.textContent = el.value
+        }
+        span.className = el.className
+        el.parentNode.replaceChild(span, el)
+      })
+
+      clone.querySelectorAll('[contenteditable]').forEach(el => {
+        el.removeAttribute('contenteditable')
+      })
+
       const html = `<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>
-<body>${el.innerHTML}</body>
+<head><meta charset="utf-8"><style>body{margin:0;padding:0} table{width:100%;border-collapse:collapse} th,td{padding:2px 4px;text-align:left;font-size:10pt} .text-right{text-align:right} .text-center{text-align:center}</style></head>
+<body>${clone.innerHTML}</body>
 </html>`
       const res = await config.api.generatePdfFromHtml(id, html)
       if (!res?.success) throw new Error(res?.message || 'PDF generation failed')
@@ -453,9 +495,10 @@ const DocumentInlineEditor = ({ id, docType }) => {
     const price = Number(item.unitPrice)
     return qty > 1 || (qty && price && Number(item.amount) !== price * qty)
   }
-  const showQtyPrice = template === 'software_dev' ? false : items.some(needsQtyPrice)
-  const showPeriod = template === 'managed_services'
+  const colKeys = tmplConfig.columns.map(c => c.key)
   const isSoftwareDev = template === 'software_dev'
+  const showPeriod = colKeys.includes('period')
+  const showQtyPrice = !isSoftwareDev && items.some(needsQtyPrice)
   const billableItems = items.filter(isBillable)
 
   if (loading) {
@@ -491,7 +534,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
   const handleSelectTemplate = (tmplId) => {
     setTemplate(tmplId)
-    const tmpl = QUOTE_TEMPLATES[tmplId]
+    const tmpl = DOCUMENT_TEMPLATES[tmplId]
     setItems([{ id: Date.now(), ...tmpl.defaultItem, variant: 'structured', listType: 'ul', spacing: 'normal' }])
     setShowTemplateModal(false)
   }
@@ -504,7 +547,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
             <h2 className="text-lg font-bold text-gray-800 mb-1">Pilih Template</h2>
             <p className="text-sm text-gray-500 mb-5">Pilih format dokumen yang sesuai untuk sebut harga ini. Template tidak boleh ditukar kemudian.</p>
             <div className="grid grid-cols-2 gap-4">
-              {Object.values(QUOTE_TEMPLATES).map(tmpl => (
+              {Object.values(DOCUMENT_TEMPLATES).map(tmpl => (
                 <button
                   key={tmpl.id}
                   onClick={() => handleSelectTemplate(tmpl.id)}
@@ -730,37 +773,37 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       <tr>
                         {isSoftwareDev ? (
                           <>
-                            <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[35%]">
+                            <th data-col-key="module" className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[35%]">
                               MODULE
                             </th>
-                            <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
+                            <th data-col-key="scope" className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
                               DESCRIPTION
                             </th>
                           </>
                         ) : (
-                          <th className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
+                          <th data-col-key="description" className="text-left font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1">
                             DESCRIPTION
                           </th>
                         )}
                         {showPeriod && (
-                          <th className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
+                          <th data-col-key="period" className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             PERIOD
                           </th>
                         )}
                         {showQtyPrice && (
-                          <th className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
+                          <th data-col-key="quantity" className="text-center font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             QTY
                           </th>
                         )}
                         {showQtyPrice && (
-                          <th className="text-right font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
+                          <th data-col-key="unitPrice" className="text-right font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                             PRICE
                           </th>
                         )}
-                        <th className="text-right font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
+                        <th data-col-key="amount" className="text-right font-semibold text-[0.6rem] text-gray-500 uppercase tracking-wider px-1 pt-1.5 pb-1 w-[1%] whitespace-nowrap">
                           AMOUNT
                         </th>
-                        <th className="w-6" />
+                        <th data-col-key="actions" className="w-6" />
                       </tr>
                       <tr>
                         <td colSpan={isSoftwareDev ? 4 : (showPeriod ? (showQtyPrice ? 6 : 4) : (showQtyPrice ? 5 : 3))} className="p-0">
@@ -1290,7 +1333,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
             <div>
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Template</h3>
               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
-                {QUOTE_TEMPLATES[template]?.label || 'Supply & Trading'}
+                {DOCUMENT_TEMPLATES[template]?.label || 'Supply & Trading'}
               </span>
             </div>
 
