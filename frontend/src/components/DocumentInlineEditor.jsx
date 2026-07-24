@@ -44,7 +44,7 @@ const CustomerSearchDropdown = ({ customers, onSelect, onAddNew, autoFocus }) =>
   const ref = useRef(null)
 
   const filtered = customers.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase())
+    c?.name?.toLowerCase().includes(search.toLowerCase())
   )
 
   useEffect(() => {
@@ -105,7 +105,7 @@ const AddCustomerModal = ({ onClose, onCreated }) => {
     setError('')
     try {
       const res = await customersAPI.create(form)
-      const newCust = res?.data?.customer || res?.data
+      const newCust = res?.data?.data || res?.data?.customer || res?.data
       onCreated(newCust)
       onClose()
     } catch (err) {
