@@ -87,6 +87,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [customers, setCustomers] = useState([])
   const [selectedCustomerId, setSelectedCustomerId] = useState(null)
   const [editingCustomer, setEditingCustomer] = useState(false)
+  const [subject, setSubject] = useState('')
   const [docDate, setDocDate] = useState('')
   const [docSecondDate, setDocSecondDate] = useState('')
   const [editingDate, setEditingDate] = useState(false)
@@ -139,6 +140,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
           })
           setDoc({ customer: null, status: 'draft', discountPercent: 0, discountAmount: 0, discountLabel: '', taxAmount: 0 })
           setTaxPercent(0)
+          setSubject('')
           const today = new Date().toISOString().slice(0, 10)
           const secondDate = new Date(Date.now() + 30*24*60*60*1000).toISOString().slice(0, 10)
           setDocDate(today)
@@ -217,6 +219,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
           }, 0)
           const loadedTaxAmt = Number(data.taxAmount || data.tax || 0)
           setTaxPercent(data.taxRate != null ? Number(data.taxRate) : (loadedSubtotal > 0 ? (loadedTaxAmt / loadedSubtotal) * 100 : 0))
+          setSubject(data.subject || '')
           setNotes(data.notes || '')
         } else {
           setError(`Failed to load ${config.docLabel.toLowerCase()}`)
@@ -337,23 +340,15 @@ const DocumentInlineEditor = ({ id, docType }) => {
         companyId: selectedCompanyId || doc?.companyId,
         date: docDate,
         ...(config.dueDateField && { [config.dueDateField]: docSecondDate }),
+        subject: subject || undefined,
         notes: notes,
         discountPercent: doc?.discountPercent || 0,
         discountAmount: doc?.discountAmount || 0,
         discountLabel: doc?.discountLabel || '',
-        ...(isReceipt
-          ? {
-              taxRate: subtotal > 0 ? (taxAmount / subtotal * 100) : 0,
-              subtotal: subtotal,
-              total: total,
-            }
-          : {
-              taxRate: taxPercent,
-              taxAmount: taxAmount,
-              subtotal: subtotal,
-              total: total,
-            }
-        ),
+        taxRate: taxPercent,
+        taxAmount: taxAmount,
+        subtotal: subtotal,
+        total: total,
         items: {
           template: template,
           rows: items.map(item => ({
@@ -709,7 +704,16 @@ const DocumentInlineEditor = ({ id, docType }) => {
                   </tbody>
                 </table>
 
-                <div className="mt-4">
+                <div className="mt-3 mb-1">
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => { setSubject(e.target.value); markDirty() }}
+                    placeholder="Subject / Tajuk sebut harga..."
+                    className="w-full text-xs border-0 border-b border-dashed border-gray-300 pb-0.5 focus:outline-none focus:border-green-500 focus:border-solid bg-transparent"
+                  />
+                </div>
+                <div className="mt-2">
                   <hr className="border-gray-400 mb-0" />
                   <table className="w-full border-collapse">
                     <thead>
@@ -1245,7 +1249,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                     ))}
                   </select>
                   <button
-                    onClick={() => window.open('/customers/new', '_blank')}
+                    onClick={() => window.open('/settings/customers', '_blank')}
                     className="mt-1.5 text-xs text-green-700 hover:text-green-900 hover:underline flex items-center gap-1"
                   >
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
