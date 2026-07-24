@@ -92,7 +92,7 @@ const CustomerSearchDropdown = ({ customers, onSelect, onAddNew, autoFocus }) =>
 }
 
 const AddCustomerModal = ({ onClose, onCreated }) => {
-  const [form, setForm] = useState({ name: '', email: '', phone: '', mobile: '', address: '', attn: '' })
+  const [form, setForm] = useState({ name: '', short: '', email: '', phone: '', mobile: '', address: '', attn: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -101,6 +101,7 @@ const AddCustomerModal = ({ onClose, onCreated }) => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.name.trim()) { setError('Customer name is required'); return }
+    if (!form.short.trim()) { setError('Short name is required'); return }
     setSaving(true)
     setError('')
     try {
@@ -130,6 +131,10 @@ const AddCustomerModal = ({ onClose, onCreated }) => {
           <div>
             <label className={labelCls}>Name <span className="text-red-500">*</span></label>
             <input autoFocus value={form.name} onChange={set('name')} className={inputCls} placeholder="Customer name" />
+          </div>
+          <div>
+            <label className={labelCls}>Short Name <span className="text-red-500">*</span></label>
+            <input value={form.short} onChange={set('short')} className={inputCls} placeholder="e.g. SURIA ENG" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
