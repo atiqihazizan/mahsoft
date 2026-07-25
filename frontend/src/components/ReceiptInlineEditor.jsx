@@ -117,14 +117,14 @@ const ReceiptInlineEditor = ({ id }) => {
   const [selectedCompanyId, setSelectedCompanyId] = useState(null)
   const [company, setCompany] = useState(null)
 
-  const subtotal = items.reduce((sum, item) => {
-    if (item.variant === 'section') return sum
-    return sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)
-  }, 0)
-  const discountAmount = doc ? Number(doc.discountAmount || 0) : 0
-  const taxRate = doc ? Number(doc.taxRate ?? (doc.taxAmount && subtotal > 0 ? (doc.taxAmount / subtotal) * 100 : 0)) : 0
-  const taxAmount = (subtotal * taxRate) / 100
-  const total = subtotal + taxAmount - discountAmount
+  const [receiptTotal, setReceiptTotal] = useState(0)
+  const [receiptTax, setReceiptTax] = useState(0)
+  const [receiptDiscount, setReceiptDiscount] = useState(0)
+  const subtotal = receiptTotal
+  const taxAmount = receiptTax
+  const discountAmount = receiptDiscount
+  const taxRate = 0
+  const total = receiptTotal
   const logoUrl = company?.logo ? `/uploads/${company.logo}` : '/logo/logo.png'
 
   useEffect(() => {
@@ -184,6 +184,9 @@ const ReceiptInlineEditor = ({ id }) => {
           setSelectedCustomerId(data.customerId)
           setSelectedCompanyId(data.companyId)
           setDocDate(data.date?.slice(0,10) || '')
+          setReceiptTotal(Number(data.total) || 0)
+          setReceiptTax(Number(data.taxAmount) || 0)
+          setReceiptDiscount(Number(data.discountAmount) || 0)
           setItems(data.items?.map(item => ({
             id: item.id,
             description: item.description || '',
@@ -331,9 +334,11 @@ const ReceiptInlineEditor = ({ id }) => {
         // discountPercent: doc?.discountPercent || 0,
         // discountAmount: doc?.discountAmount || 0,
         // discountLabel: doc?.discountLabel || '',
-        taxRate: taxRate,
-        subtotal: subtotal,
-        total: total,
+        taxRate: 0,
+        taxAmount: receiptTax,
+        subtotal: receiptTotal,
+        total: receiptTotal,
+        discountAmount: receiptDiscount,
         items: items.map(item => ({
           description: item.description,
           quantity: item.quantity,
@@ -643,10 +648,7 @@ const ReceiptInlineEditor = ({ id }) => {
                           value={totalEditValue}
                           onChange={(e) => setTotalEditValue(e.target.value)}
                           onBlur={() => {
-                            // const val = parseFloat(totalEditValue) || 0
-                            // setItems(prev => prev.map((it, i) =>
-                            //   i === 0 ? { ...it, unitPrice: val, amount: val, quantity: 1 } : it
-                            // ))
+                            setReceiptTotal(parseFloat(totalEditValue) || 0)
                             setEditingTotal(false)
                             markDirty()
                           }}
