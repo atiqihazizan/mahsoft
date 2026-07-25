@@ -607,21 +607,21 @@ router.post('/:id/convert-to-delivery-order', [
   }
 });
 
-// POST /api/v1/invoices/:id/pdf - Generate PDF untuk invoice
-router.post('/:id/pdf', [
-  param('id').isString().withMessage('ID tidak sah'),
-  handleValidationErrors
-], async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { generatePdf } = require('../utils/pdfGenerator');
-    const pdfPath = await generatePdf('INVOICE', id);
-    success(res, { pdfPath }, 'PDF berjaya dijana');
-  } catch (err) {
-    console.error('Error generating invoice PDF:', err);
-    error(res, 'Ralat menjana PDF');
-  }
-});
+// // POST /api/v1/invoices/:id/pdf - Generate PDF untuk invoice
+// router.post('/:id/pdf', [
+//   param('id').isString().withMessage('ID tidak sah'),
+//   handleValidationErrors
+// ], async (req, res) => {
+//   try {
+//     const { id } = req.params;
+//     const { generatePdf } = require('../utils/pdfGenerator');
+//     const pdfPath = await generatePdf('INVOICE', id);
+//     success(res, { pdfPath }, 'PDF berjaya dijana');
+//   } catch (err) {
+//     console.error('Error generating invoice PDF:', err);
+//     error(res, 'Ralat menjana PDF');
+//   }
+// });
 
 // GET /api/v1/invoices/:id/pdf - Serve PDF untuk invoice
 router.get('/:id/pdf', [
@@ -630,13 +630,13 @@ router.get('/:id/pdf', [
 ], async (req, res) => {
   try {
     const { id } = req.params;
-    const { generatePdf, needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
+    const { needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
 
     const needsGen = await needsRegeneration('INVOICE', id);
 
-    if (needsGen) {
-      await generatePdf('INVOICE', id);
-    }
+    // if (needsGen) {
+    //   await generatePdf('INVOICE', id);
+    // }
 
     const fullPath = getPdfPath('INVOICE', id);
     const invoice = await prisma.invoice.findUnique({ where: { id }, select: { invoiceNumber: true } });
@@ -668,12 +668,12 @@ router.post('/:id/email', [
     const recipient = to || invoice.customer?.email;
     if (!recipient) return badRequest(res, 'Sila masukkan alamat emel penerima');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('INVOICE', id);
     const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('INVOICE', id);
-    }
+    // if (!existsSync(pdfPath)) {
+    //   await generatePdf('INVOICE', id);
+    // }
 
     const { sendEmail } = require('../utils/email');
     const pdfBuffer = require('fs').readFileSync(pdfPath);
@@ -710,12 +710,12 @@ router.post('/:id/whatsapp', [
 
     if (!invoice) return notFound(res, 'Invois tidak ditemui');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('INVOICE', id);
     const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('INVOICE', id);
-    }
+    // if (!existsSync(pdfPath)) {
+    //   await generatePdf('INVOICE', id);
+    // }
 
     const { getStatus, sendPdf, waitForQrCode } = require('../utils/whatsappClient');
     const status = getStatus();

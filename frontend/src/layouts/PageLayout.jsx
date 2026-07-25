@@ -172,7 +172,7 @@ const PageLayout = ({
       )}
 
       {/* Main Content */}
-      <main className="flex-1 px-4 sm:px-6 lg:px-8 py-8 w-full">
+      <main className="flex-1 w-full">
         {loading ? (
           <div className="flex justify-center items-center min-h-[400px]">
             <div className="text-center">

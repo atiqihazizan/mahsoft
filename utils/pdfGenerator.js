@@ -4,7 +4,7 @@ const { exec } = require('child_process')
 const { promisify } = require('util')
 const os = require('os')
 const prisma = require('./prisma')
-const { generateHTML, generateReceiptHTML } = require('./pdfTemplate')
+// const { generateHTML, generateReceiptHTML } = require('./pdfTemplate')
 
 const execAsync = promisify(exec)
 
@@ -92,47 +92,47 @@ const generatePdf = async (docType, id) => {
 
   if (!doc) throw new Error(`${docType} not found`)
 
-  const bank = doc.company?.bank || {}
-  const logoData = loadLogoData()
+  // const bank = doc.company?.bank || {}
+  // const logoData = loadLogoData()
 
-  const html = docType === 'RECEIPT'
-    ? generateReceiptHTML({
-        company: { ...doc.company, registration: doc.company?.ssm },
-        logoData,
-        customer: doc.customer,
-        documentNumber: doc.receiptNumber,
-        date: doc.date,
-        items: doc.items || [],
-        subtotal: Number(doc.subtotal) || 0,
-        discountPercent: Number(doc.discountPercent) || 0,
-        discountAmount: Number(doc.discountAmount) || 0,
-        discountLabel: doc.discountLabel,
-        tax: Number(doc.taxAmount) || 0,
-        total: Number(doc.total) || 0,
-        payments: doc.payments || [],
-        issuedBy: doc.issuedBy || doc.company?.manager,
-        notes: doc.notes
-      })
-    : generateHTML({
-        documentType: docType,
-        company: { ...doc.company, registration: doc.company?.ssm },
-        logoData,
-        customer: doc.customer,
-        documentNumber: docType === 'INVOICE' ? doc.invoiceNumber : doc.quoteNumber,
-        date: doc.date,
-        validUntil: docType === 'INVOICE' ? doc.dueDate : doc.validUntil,
-        items: doc.items || [],
-        subtotal: Number(doc.subtotal) || 0,
-        discountPercent: Number(doc.discountPercent) || 0,
-        discountAmount: Number(doc.discountAmount) || 0,
-        discountLabel: doc.discountLabel,
-        tax: Number(doc.taxAmount) || 0,
-        total: Number(doc.total) || 0,
-        paidAmount: docType === 'INVOICE' ? (Number(doc.paidAmount) || 0) : 0,
-        bank,
-        issuedBy: doc.issuedBy,
-        notes: doc.notes
-      })
+  // const html = docType === 'RECEIPT'
+  //   ? generateReceiptHTML({
+  //       company: { ...doc.company, registration: doc.company?.ssm },
+  //       logoData,
+  //       customer: doc.customer,
+  //       documentNumber: doc.receiptNumber,
+  //       date: doc.date,
+  //       items: doc.items || [],
+  //       subtotal: Number(doc.subtotal) || 0,
+  //       discountPercent: Number(doc.discountPercent) || 0,
+  //       discountAmount: Number(doc.discountAmount) || 0,
+  //       discountLabel: doc.discountLabel,
+  //       tax: Number(doc.taxAmount) || 0,
+  //       total: Number(doc.total) || 0,
+  //       payments: doc.payments || [],
+  //       issuedBy: doc.issuedBy || doc.company?.manager,
+  //       notes: doc.notes
+  //     })
+  //   : generateHTML({
+  //       documentType: docType,
+  //       company: { ...doc.company, registration: doc.company?.ssm },
+  //       logoData,
+  //       customer: doc.customer,
+  //       documentNumber: docType === 'INVOICE' ? doc.invoiceNumber : doc.quoteNumber,
+  //       date: doc.date,
+  //       validUntil: docType === 'INVOICE' ? doc.dueDate : doc.validUntil,
+  //       items: doc.items || [],
+  //       subtotal: Number(doc.subtotal) || 0,
+  //       discountPercent: Number(doc.discountPercent) || 0,
+  //       discountAmount: Number(doc.discountAmount) || 0,
+  //       discountLabel: doc.discountLabel,
+  //       tax: Number(doc.taxAmount) || 0,
+  //       total: Number(doc.total) || 0,
+  //       paidAmount: docType === 'INVOICE' ? (Number(doc.paidAmount) || 0) : 0,
+  //       bank,
+  //       issuedBy: doc.issuedBy,
+  //       notes: doc.notes
+  //     })
 
   const pdfDir = getDocDir(docType)
   if (!fs.existsSync(pdfDir)) {
@@ -141,46 +141,46 @@ const generatePdf = async (docType, id) => {
 
   const pdfPath = getPdfPath(docType, id)
 
-  const tmpHtml = path.join(os.tmpdir(), `pdfgen-${id}.html`)
-  fs.writeFileSync(tmpHtml, html, 'utf-8')
-
-  // Resit guna saiz A5 (lebih ringkas berbanding invois/quotation A4) dengan margin lebih kecil
-  const margins = pageSize === 'A5'
-    ? { top: '10mm', bottom: '10mm', left: '12mm', right: '12mm' }
-    : { top: '15mm', bottom: '15mm', left: '20mm', right: '20mm' }
-
-  try {
-    await execAsync(
-      `"${WKHTMLTOPDF}" ` +
-      `--encoding UTF-8 ` +
-      `--page-size ${pageSize} ` +
-      `--margin-top ${margins.top} ` +
-      `--margin-bottom ${margins.bottom} ` +
-      `--margin-left ${margins.left} ` +
-      `--margin-right ${margins.right} ` +
-      `--dpi 96 ` +
-      `--zoom 1.0 ` +
-      `--disable-smart-shrinking ` +
-      `--enable-local-file-access ` +
-      `--javascript-delay 500 ` +
-      `--no-stop-slow-scripts ` +
-      `"${tmpHtml}" "${pdfPath}"`,
-      { timeout: 3000 }
-    )
-  } finally {
-    try { fs.unlinkSync(tmpHtml) } catch (e) {}
-  }
-
-  const relativePath = getPdfRelativePath(docType, id)
-  await prisma[model].update({
-    where: { id },
-    data: {
-      pdfPath: relativePath,
-      pdfGeneratedAt: new Date()
-    }
-  })
-
-  return relativePath
+  // const tmpHtml = path.join(os.tmpdir(), `pdfgen-${id}.html`)
+  // fs.writeFileSync(tmpHtml, html, 'utf-8')
+  //
+  // // Resit guna saiz A5 (lebih ringkas berbanding invois/quotation A4) dengan margin lebih kecil
+  // const margins = pageSize === 'A5'
+  //   ? { top: '10mm', bottom: '10mm', left: '12mm', right: '12mm' }
+  //   : { top: '15mm', bottom: '15mm', left: '20mm', right: '20mm' }
+  //
+  // try {
+  //   await execAsync(
+  //     `"${WKHTMLTOPDF}" ` +
+  //     `--encoding UTF-8 ` +
+  //     `--page-size ${pageSize} ` +
+  //     `--margin-top ${margins.top} ` +
+  //     `--margin-bottom ${margins.bottom} ` +
+  //     `--margin-left ${margins.left} ` +
+  //     `--margin-right ${margins.right} ` +
+  //     `--dpi 96 ` +
+  //     `--zoom 1.0 ` +
+  //     `--disable-smart-shrinking ` +
+  //     `--enable-local-file-access ` +
+  //     `--javascript-delay 500 ` +
+  //     `--no-stop-slow-scripts ` +
+  //     `"${tmpHtml}" "${pdfPath}"`,
+  //     { timeout: 3000 }
+  //   )
+  // } finally {
+  //   try { fs.unlinkSync(tmpHtml) } catch (e) {}
+  // }
+  //
+  // const relativePath = getPdfRelativePath(docType, id)
+  // await prisma[model].update({
+  //   where: { id },
+  //   data: {
+  //     pdfPath: relativePath,
+  //     pdfGeneratedAt: new Date()
+  //   }
+  // })
+  //
+  // return relativePath
 }
 
 module.exports = { generatePdf, needsRegeneration, getPdfRelativePath, getPdfPath }

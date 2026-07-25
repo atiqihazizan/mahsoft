@@ -13,7 +13,7 @@ const formatCurrency = (amount) => {
   return sign + 'RM ' + new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2 }).format(Math.abs(num))
 }
 
-const isBillable = (item) => Number(item.amount) > 0 || Number(item.unitPrice) > 0
+const isBillable = (item) => Number(item.unitPrice) > 0
 
 const renderMarkdown = (text) => {
   if (!text) return ''
@@ -98,16 +98,11 @@ const ReceiptInlineEditor = ({ id }) => {
   const [isDirty, setIsDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeRowIdx, setActiveRowIdx] = useState(null)
-  const [qtyEditValue, setQtyEditValue] = useState('')
-  const [priceEditValue, setPriceEditValue] = useState('')
-  const [amountEditValue, setAmountEditValue] = useState('')
   const [editingTotal, setEditingTotal] = useState(false)
   const [totalEditValue, setTotalEditValue] = useState('')
   const [pdfLoading, setPdfLoading] = useState(false)
   const [editingDocNo, setEditingDocNo] = useState(false)
-  const [editingDiscount, setEditingDiscount] = useState(false)
-  const [editingDiscountLabel, setEditingDiscountLabel] = useState(false)
-  const [editingTaxRate, setEditingTaxRate] = useState(false)
+
   const [customers, setCustomers] = useState([])
   const [selectedCustomerId, setSelectedCustomerId] = useState(null)
   const [editingCustomer, setEditingCustomer] = useState(false)
@@ -116,14 +111,7 @@ const ReceiptInlineEditor = ({ id }) => {
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState(null)
   const [company, setCompany] = useState(null)
-
   const [receiptTotal, setReceiptTotal] = useState(0)
-  const [receiptTax, setReceiptTax] = useState(0)
-  const [receiptDiscount, setReceiptDiscount] = useState(0)
-  const subtotal = receiptTotal
-  const taxAmount = receiptTax
-  const discountAmount = receiptDiscount
-  const taxRate = 0
   const total = receiptTotal
   const logoUrl = company?.logo ? `/uploads/${company.logo}` : '/logo/logo.png'
 
@@ -151,10 +139,11 @@ const ReceiptInlineEditor = ({ id }) => {
             manager: defaultCompany.manager || '',
             logo: defaultCompany.logo || null
           })
-          // setDoc({ customer: null, status: 'DRAFT', discountPercent: 0, discountAmount: 0, discountLabel: '', taxRate: 0 })
-          setDoc({ customer: null, status: 'DRAFT' })
+
+          setDoc({ customer: null, status: 'DRAFT', total: 0 })
+          setReceiptTotal(0)
           setDocDate(new Date().toISOString().slice(0, 10))
-          setItems([{ id: Date.now(), description: '', quantity: 1, unitPrice: 0, amount: 0, variant: 'structured', listType: 'ul', spacing: 'normal' }])
+          setItems([{ id: Date.now(), description: '', quantity: 1, unitPrice: 0, variant: 'structured', listType: 'ul', spacing: 'normal' }])
           setNotes('')
           setLoading(false)
           return
@@ -185,18 +174,17 @@ const ReceiptInlineEditor = ({ id }) => {
           setSelectedCompanyId(data.companyId)
           setDocDate(data.date?.slice(0,10) || '')
           setReceiptTotal(Number(data.total) || 0)
-          setReceiptTax(Number(data.taxAmount) || 0)
-          setReceiptDiscount(Number(data.discountAmount) || 0)
-          setItems(data.items?.map(item => ({
+          const rawItems = data.items || []
+          const firstItem = rawItems.length > 0 ? [rawItems[0]] : []
+          setItems(firstItem.map(item => ({
             id: item.id,
             description: item.description || '',
             quantity: Number(item.quantity) || 0,
             unitPrice: Number(item.unitPrice) || 0,
-            amount: Number(item.amount) || 0,
             variant: item.variant || 'structured',
             listType: item.listType || 'ul',
             spacing: item.spacing || 'normal'
-          })) || [])
+          })))
           setNotes(data.notes || '')
         } else {
           setError('Failed to load receipt')
@@ -224,68 +212,10 @@ const ReceiptInlineEditor = ({ id }) => {
     }
   }, [activeRowIdx])
 
-  const handleQtyChange = (index, value) => {
-    const qty = Math.max(0, parseInt(value) || 0)
-    setItems(prev => prev.map((item, i) =>
-      i === index ? {
-        ...item,
-        quantity: qty,
-        amount: item.variant === 'section' ? 0 : qty * Number(item.unitPrice)
-      } : item
-    ))
-    markDirty()
-  }
-
-  const handlePriceChange = (index, value) => {
-    const price = Math.max(0, parseFloat(value) || 0)
-    setItems(prev => prev.map((item, i) =>
-      i === index ? {
-        ...item,
-        unitPrice: price,
-        amount: item.variant === 'section' ? 0 : Number(item.quantity) * price
-      } : item
-    ))
-    markDirty()
-  }
-
   const handleDescriptionChange = (index, value) => {
     setItems(prev => prev.map((item, i) =>
       i === index ? { ...item, description: value } : item
     ))
-    markDirty()
-  }
-
-  const handleAddItem = () => {
-    setItems(prev => [...prev, {
-      id: Date.now(),
-      description: '',
-      quantity: 1,
-      unitPrice: 0,
-      amount: 0,
-      variant: 'structured',
-      listType: 'ul',
-      spacing: 'normal'
-    }])
-    markDirty()
-  }
-
-  const handleAddSection = () => {
-    setItems(prev => [...prev, {
-      id: Date.now(),
-      description: 'New Section',
-      quantity: 0,
-      unitPrice: 0,
-      amount: 0,
-      variant: 'section',
-      listType: 'ul',
-      spacing: 'normal'
-    }])
-    markDirty()
-  }
-
-  const handleDeleteItem = (index) => {
-    if (items.length <= 1) return
-    setItems(prev => prev.filter((_, i) => i !== index))
     markDirty()
   }
 
@@ -331,19 +261,11 @@ const ReceiptInlineEditor = ({ id }) => {
         companyId: selectedCompanyId || doc?.companyId,
         date: docDate,
         notes: notes,
-        // discountPercent: doc?.discountPercent || 0,
-        // discountAmount: doc?.discountAmount || 0,
-        // discountLabel: doc?.discountLabel || '',
-        taxRate: 0,
-        taxAmount: receiptTax,
-        subtotal: receiptTotal,
         total: receiptTotal,
-        discountAmount: receiptDiscount,
         items: items.map(item => ({
           description: item.description,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          amount: item.variant === 'section' ? 0 : Number(item.quantity) * Number(item.unitPrice),
           variant: item.variant || 'structured',
           listType: item.listType || 'ul',
           spacing: item.spacing || 'normal'
@@ -401,13 +323,6 @@ const ReceiptInlineEditor = ({ id }) => {
     }
   }
 
-  const needsQtyPrice = (item) => {
-    if (!isBillable(item)) return false
-    const qty = Number(item.quantity)
-    const price = Number(item.unitPrice)
-    return qty > 1 || (qty && price && Number(item.amount) !== price * qty)
-  }
-  const showQtyPrice = items.some(needsQtyPrice)
   const billableItems = items.filter(isBillable)
 
   if (loading) {
@@ -437,7 +352,7 @@ const ReceiptInlineEditor = ({ id }) => {
   }
 
   return (
-    <div className="h-[calc(100vh-199px)] flex flex-col bg-gray-100">
+    <div className="h-[calc(100vh-134px)] flex flex-col bg-gray-100">
       <div className="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm">
         <div className="flex items-center justify-between px-6 py-3">
           <div className="flex items-center gap-3">
@@ -457,7 +372,7 @@ const ReceiptInlineEditor = ({ id }) => {
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
           <div className="flex-1 overflow-y-auto p-6">
-            <div ref={receiptRef} className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '297mm' }}>
+            <div ref={receiptRef} className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '148.5mm' }}>
               <div className='px-16 py-14'>
                 {/* HEADER */}
                 <div className="flex items-center gap-4 mb-5">
@@ -606,34 +521,12 @@ const ReceiptInlineEditor = ({ id }) => {
                                 }}
                               />
                             )}
-                            {items.length > 1 && (
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleDeleteItem(index) }}
-                                className="absolute top-3 right-0 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity text-sm leading-none"
-                                title="Padam baris"
-                              >
-                                ×
-                              </button>
-                            )}
                           </div>
                         ))}
                       </td>
                     </tr>
                   </tbody>
                 </table>
-
-                {/*
-                <div className="flex gap-2 mt-2 mb-4">
-                  <button onClick={handleAddItem} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                    Add Item
-                  </button>
-                  <button onClick={handleAddSection} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                    Add Section
-                  </button>
-                </div>
-                */}
 
                 {/* FOOTER */}
                 <div className="flex justify-between items-end mt-10">

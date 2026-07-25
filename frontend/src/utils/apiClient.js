@@ -393,6 +393,10 @@ export const quotesAPI = {
     return apiClient.post(`/api/v1/quotes/${id}/pdf`, {})
   },
 
+  generatePdfFromHtml: async (id, html) => {
+    return apiClient.post(`/api/v1/quotes/${id}/pdf-from-html`, { html })
+  },
+
   getPdfUrl: (id) => {
     return `${baseURL}/api/v1/quotes/${id}/pdf`
   },

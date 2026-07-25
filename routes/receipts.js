@@ -41,21 +41,6 @@ const updateReceiptValidation = [
 
 // Helper function to generate receipt number is imported from utils/numberGenerator
 
-// Helper function to calculate totals
-const calculateTotals = (items, taxRate = 0.06, discountPercent = 0, discountAmount = 0) => {
-  const subtotal = items.reduce((sum, item) => sum + (parseFloat(item.quantity) * parseFloat(item.unitPrice)), 0);
-  const taxAmount = subtotal * taxRate;
-  const discPct = parseFloat(discountPercent) || 0;
-  const discAmt = parseFloat(discountAmount) || 0;
-  const calculatedDiscount = discPct > 0 ? subtotal * discPct / 100 : discAmt;
-  const total = subtotal - calculatedDiscount + taxAmount;
-  
-  return {
-    subtotal: subtotal.toFixed(2),
-    taxAmount: taxAmount.toFixed(2),
-    total: total.toFixed(2)
-  };
-};
 
 // GET /api/v1/receipts - Dapatkan semua resit
 router.get('/', async (req, res) => {
@@ -113,48 +98,48 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/v1/receipts/:id/html - Papar HTML template resit (preview sebelum PDF)
-router.get('/:id/html', async (req, res) => {
-  try {
-    const { generateReceiptHTML } = require('../utils/pdfTemplate')
-    const path = require('path')
-
-    const receipt = await prisma.receipt.findUnique({
-      where: { id: req.params.id },
-      include: { customer: true, company: true }
-    })
-
-    if (!receipt) return res.status(404).send('Receipt not found')
-
-    const LOGO_PATH = path.join(__dirname, '..', 'public', 'logo', 'logo.png')
-    const logoData = fs.existsSync(LOGO_PATH)
-      ? `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`
-      : ''
-
-    const html = generateReceiptHTML({
-      company: { ...receipt.company, registration: receipt.company?.ssm },
-      customer: receipt.customer,
-      documentNumber: receipt.receiptNumber,
-      date: receipt.date,
-      items: receipt.items || [],
-      subtotal: Number(receipt.subtotal) || 0,
-      discountPercent: Number(receipt.discountPercent) || 0,
-      discountAmount: Number(receipt.discountAmount) || 0,
-      discountLabel: receipt.discountLabel || '',
-      tax: Number(receipt.taxAmount) || 0,
-      total: Number(receipt.total) || 0,
-      notes: receipt.notes || '',
-      issuedBy: receipt.issuedBy || receipt.company?.manager,
-      logoData,
-      audiowideFontPath: `http://localhost:${process.env.PORT || 5001}/fonts/Audiowide-Regular.ttf`
-    })
-
-    res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(html)
-  } catch (err) {
-    res.status(500).send(`<pre>${err.message}\n${err.stack}</pre>`)
-  }
-})
+// // GET /api/v1/receipts/:id/html - Papar HTML template resit (preview sebelum PDF)
+// router.get('/:id/html', async (req, res) => {
+//   try {
+//     const { generateReceiptHTML } = require('../utils/pdfTemplate')
+//     const path = require('path')
+//
+//     const receipt = await prisma.receipt.findUnique({
+//       where: { id: req.params.id },
+//       include: { customer: true, company: true }
+//     })
+//
+//     if (!receipt) return res.status(404).send('Receipt not found')
+//
+//     const LOGO_PATH = path.join(__dirname, '..', 'public', 'logo', 'logo.png')
+//     const logoData = fs.existsSync(LOGO_PATH)
+//       ? `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`
+//       : ''
+//
+//     const html = generateReceiptHTML({
+//       company: { ...receipt.company, registration: receipt.company?.ssm },
+//       customer: receipt.customer,
+//       documentNumber: receipt.receiptNumber,
+//       date: receipt.date,
+//       items: receipt.items || [],
+//       subtotal: Number(receipt.subtotal) || 0,
+//       discountPercent: Number(receipt.discountPercent) || 0,
+//       discountAmount: Number(receipt.discountAmount) || 0,
+//       discountLabel: receipt.discountLabel || '',
+//       tax: Number(receipt.taxAmount) || 0,
+//       total: Number(receipt.total) || 0,
+//       notes: receipt.notes || '',
+//       issuedBy: receipt.issuedBy || receipt.company?.manager,
+//       logoData,
+//       audiowideFontPath: `http://localhost:${process.env.PORT || 5001}/fonts/Audiowide-Regular.ttf`
+//     })
+//
+//     res.setHeader('Content-Type', 'text/html; charset=utf-8')
+//     res.send(html)
+//   } catch (err) {
+//     res.status(500).send(`<pre>${err.message}\n${err.stack}</pre>`)
+//   }
+// })
 
 // GET /api/v1/receipts/:id - Dapatkan resit mengikut ID
 router.get('/:id', [
@@ -194,7 +179,7 @@ router.get('/:id', [
 // POST /api/v1/receipts - Cipta resit baru
 router.post('/', createReceiptValidation, async (req, res) => {
   try {
-    const { companyId, userId, customerId, invoiceId, receiptNumber: customReceiptNumber, date, subject, items, notes, taxRate, discountPercent, discountAmount, discountLabel } = req.body;
+    const { companyId, userId, customerId, invoiceId, receiptNumber: customReceiptNumber, date, subject, items, notes, total, taxRate, discountPercent, discountAmount, discountLabel } = req.body;
 
     // Verify related records exist
     const [company, user, customer] = await Promise.all([
@@ -224,13 +209,7 @@ router.post('/', createReceiptValidation, async (req, res) => {
       receiptNumber = await generateReceiptNumber(companyId);
     }
 
-    // Calculate totals dengan taxRate dari request (peratus → decimal). Default 0.06 jika tidak diberi.
-    const normalizedTaxRate = (taxRate !== undefined && taxRate !== null) ? (parseFloat(taxRate) / 100) : 0.06;
-    const discPct = parseFloat(discountPercent || 0);
-    const discAmt = parseFloat(discountAmount || 0);
-    const { subtotal, taxAmount, total } = calculateTotals(items, normalizedTaxRate, discPct, discAmt);
-
-    // Prepare items data with calculated amounts
+    const finalTotal = parseFloat(total || 0);
     const itemsWithAmounts = items.map(item => ({
       description: item.description,
       quantity: parseFloat(item.quantity),
@@ -242,18 +221,17 @@ router.post('/', createReceiptValidation, async (req, res) => {
       ...(item.unit && { unit: item.unit })
     }));
 
-    // Create receipt with items
     const receipt = await prisma.receipt.create({
       data: {
         receiptNumber,
         date: new Date(date),
         subject,
-        subtotal: parseFloat(subtotal),
-        discountPercent: discPct,
-        discountAmount: discPct > 0 ? parseFloat(subtotal) * discPct / 100 : discAmt,
+        subtotal: finalTotal,
+        discountPercent: 0,
+        discountAmount: 0,
         discountLabel: discountLabel || '',
-        taxAmount: parseFloat(taxAmount),
-        total: parseFloat(total),
+        taxAmount: 0,
+        total: finalTotal,
         notes,
         items: itemsWithAmounts,
         companyId,
@@ -317,7 +295,6 @@ router.put('/:id', updateReceiptValidation, async (req, res) => {
       if (clash) return badRequest(res, 'Nombor resit ini sudah digunakan');
     }
 
-    // If items provided, recalc totals and map amounts
     let recalculatedFields = {};
     if (Array.isArray(updateData.items) && updateData.items.length > 0) {
       const itemsWithAmounts = updateData.items.map(item => ({
@@ -330,36 +307,14 @@ router.put('/:id', updateReceiptValidation, async (req, res) => {
         ...(item.spacing && { spacing: item.spacing }),
         ...(item.unit && { unit: item.unit })
       }));
-      const normalizedTaxRate = (updateData.taxRate !== undefined && updateData.taxRate !== null)
-        ? (parseFloat(updateData.taxRate) / 100)
-        : 0.06;
-      const discPct = parseFloat(updateData.discountPercent || 0);
-      const discAmt = parseFloat(updateData.discountAmount || 0);
-      const { subtotal, taxAmount, total } = calculateTotals(itemsWithAmounts, normalizedTaxRate, discPct, discAmt);
+      const finalTotal = parseFloat(updateData.total || 0);
       recalculatedFields = {
         items: itemsWithAmounts,
-        subtotal: parseFloat(subtotal),
-        discountPercent: discPct,
-        discountAmount: discPct > 0 ? parseFloat(subtotal) * discPct / 100 : discAmt,
-        ...(updateData.discountLabel !== undefined && { discountLabel: updateData.discountLabel }),
-        taxAmount: parseFloat(taxAmount),
-        total: parseFloat(total)
-      };
-    }
-
-    // Handle discount update when items are not provided
-    if (!Array.isArray(updateData.items) && (updateData.discountPercent !== undefined || updateData.discountAmount !== undefined)) {
-      const sub = existingReceipt.subtotal;
-      const tax = existingReceipt.taxAmount;
-      const discPct = parseFloat(updateData.discountPercent ?? existingReceipt.discountPercent ?? 0);
-      const discAmt = parseFloat(updateData.discountAmount ?? existingReceipt.discountAmount ?? 0);
-      const calculatedDiscount = discPct > 0 ? sub * discPct / 100 : discAmt;
-      recalculatedFields = {
-        ...recalculatedFields,
-        discountPercent: discPct,
-        discountAmount: parseFloat(calculatedDiscount.toFixed(2)),
-        ...(updateData.discountLabel !== undefined && { discountLabel: updateData.discountLabel }),
-        total: parseFloat((sub - calculatedDiscount + tax).toFixed(2))
+        subtotal: finalTotal,
+        discountPercent: 0,
+        discountAmount: 0,
+        taxAmount: 0,
+        total: finalTotal
       };
     }
 
@@ -438,21 +393,21 @@ router.delete('/:id', [
   }
 });
 
-// POST /api/v1/receipts/:id/pdf - Generate PDF untuk resit (backend-rendered)
-router.post('/:id/pdf', [
-  param('id').isString().withMessage('ID tidak sah'),
-  handleValidationErrors
-], async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { generatePdf } = require('../utils/pdfGenerator');
-    const pdfPath = await generatePdf('RECEIPT', id);
-    success(res, { pdfPath }, 'PDF berjaya dijana');
-  } catch (err) {
-    console.error('Error generating receipt PDF:', err);
-    error(res, 'Ralat menjana PDF');
-  }
-});
+// // POST /api/v1/receipts/:id/pdf - Generate PDF untuk resit (backend-rendered)
+// router.post('/:id/pdf', [
+//   param('id').isString().withMessage('ID tidak sah'),
+//   handleValidationErrors
+// ], async (req, res) => {
+//   try {
+//     const { id } = req.params;
+//     const { generatePdf } = require('../utils/pdfGenerator');
+//     const pdfPath = await generatePdf('RECEIPT', id);
+//     success(res, { pdfPath }, 'PDF berjaya dijana');
+//   } catch (err) {
+//     console.error('Error generating receipt PDF:', err);
+//     error(res, 'Ralat menjana PDF');
+//   }
+// });
 
 // POST /api/v1/receipts/:id/pdf-from-html - Generate PDF dari frontend HTML
 router.post('/:id/pdf-from-html', [

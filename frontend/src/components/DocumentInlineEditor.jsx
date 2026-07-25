@@ -204,6 +204,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [saving, setSaving] = useState(false)
   const [activeRowIdx, setActiveRowIdx] = useState(null)
   const activeEditorRef = useRef(null)
+  const docRef = useRef(null)
   const [qtyEditValue, setQtyEditValue] = useState('')
   const [priceEditValue, setPriceEditValue] = useState('')
   const [editingNotes, setEditingNotes] = useState(false)
@@ -534,7 +535,11 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const handleViewPdf = async () => {
     setPdfLoading(true)
     try {
-      await config.api.generatePdf(id)
+      const el = docRef.current
+      if (!el) throw new Error('Document element not found')
+      const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${el.innerHTML}</body>\n</html>`
+      const res = await config.api.generatePdfFromHtml(id, html)
+      if (!res?.success) throw new Error(res?.message || 'PDF generation failed')
       const pdfUrl = config.api.getPdfUrl(id)
       const a = document.createElement('a')
       a.href = pdfUrl
@@ -649,7 +654,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
           <div className="flex-1 overflow-y-auto p-6">
-            <div className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '297mm' }}>
+            <div ref={docRef} className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '297mm' }}>
               <div className="px-16 py-14">
                 <table className="w-full">
                   <tbody>

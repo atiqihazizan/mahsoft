@@ -519,18 +519,44 @@ router.delete('/:id', [
   }
 });
 
-// POST /api/v1/quotes/:id/pdf - Generate PDF untuk quotation
-router.post('/:id/pdf', [
+// // POST /api/v1/quotes/:id/pdf - Generate PDF untuk quotation
+// router.post('/:id/pdf', [
+//   param('id').isString().withMessage('ID tidak sah'),
+//   handleValidationErrors
+// ], async (req, res) => {
+//   try {
+//     const { id } = req.params;
+//     const { generatePdf } = require('../utils/pdfGenerator');
+//     const pdfPath = await generatePdf('QUOTATION', id);
+//     success(res, { pdfPath }, 'PDF berjaya dijana');
+//   } catch (err) {
+//     console.error('Error generating quote PDF:', err);
+//     error(res, 'Ralat menjana PDF');
+//   }
+// });
+
+// POST /api/v1/quotes/:id/pdf-from-html - Generate PDF dari frontend HTML
+router.post('/:id/pdf-from-html', [
   param('id').isString().withMessage('ID tidak sah'),
   handleValidationErrors
 ], async (req, res) => {
   try {
     const { id } = req.params;
-    const { generatePdf } = require('../utils/pdfGenerator');
-    const pdfPath = await generatePdf('QUOTATION', id);
-    success(res, { pdfPath }, 'PDF berjaya dijana');
+    const { html } = req.body;
+    if (!html) return badRequest(res, 'HTML diperlukan');
+
+    const prisma = require('../utils/prisma');
+    const { htmlToPdf } = require('../utils/htmlToPdf');
+    const { relativePath } = await htmlToPdf(html, 'QUOTATION', id);
+
+    await prisma.quote.update({
+      where: { id },
+      data: { pdfPath: relativePath, pdfGeneratedAt: new Date() }
+    });
+
+    success(res, { pdfPath: relativePath }, 'PDF berjaya dijana');
   } catch (err) {
-    console.error('Error generating quote PDF:', err);
+    console.error('Error generating quote PDF from HTML:', err);
     error(res, 'Ralat menjana PDF');
   }
 });
@@ -551,48 +577,48 @@ router.get('/:id/pdf', [
 
     if (!quote) return notFound(res, 'Sebut harga tidak ditemui');
 
-    if (req.query.preview === 'html') {
-      const { generateHTML } = require('../utils/pdfTemplate');
-      const path = require('path');
-      const fs = require('fs');
-      const bank = quote.company?.bank || {};
-      let logoData = '';
-      const logoPath = path.join(__dirname, '..', 'public', 'logo', 'logo.png');
-      try {
-        if (fs.existsSync(logoPath)) {
-          const ext = path.extname(logoPath).slice(1);
-          logoData = `data:image/${ext};base64,${fs.readFileSync(logoPath).toString('base64')}`;
-        }
-      } catch (e) {}
-      const html = generateHTML({
-        documentType: 'QUOTATION',
-        company: quote.company,
-        logoData,
-        customer: quote.customer,
-        documentNumber: quote.quoteNumber,
-        date: quote.date,
-        validUntil: quote.validUntil,
-        items: quote.items || [],
-        subtotal: Number(quote.subtotal) || 0,
-        discountPercent: Number(quote.discountPercent) || 0,
-        discountAmount: Number(quote.discountAmount) || 0,
-        discountLabel: quote.discountLabel,
-        tax: Number(quote.taxAmount) || 0,
-        total: Number(quote.total) || 0,
-        bank,
-        issuedBy: quote.issuedBy,
-        notes: quote.notes
-      });
-      return res.send(html);
-    }
+    // if (req.query.preview === 'html') {
+    //   const { generateHTML } = require('../utils/pdfTemplate');
+    //   const path = require('path');
+    //   const fs = require('fs');
+    //   const bank = quote.company?.bank || {};
+    //   let logoData = '';
+    //   const logoPath = path.join(__dirname, '..', 'public', 'logo', 'logo.png');
+    //   try {
+    //     if (fs.existsSync(logoPath)) {
+    //       const ext = path.extname(logoPath).slice(1);
+    //       logoData = `data:image/${ext};base64,${fs.readFileSync(logoPath).toString('base64')}`;
+    //     }
+    //   } catch (e) {}
+    //   const html = generateHTML({
+    //     documentType: 'QUOTATION',
+    //     company: quote.company,
+    //     logoData,
+    //     customer: quote.customer,
+    //     documentNumber: quote.quoteNumber,
+    //     date: quote.date,
+    //     validUntil: quote.validUntil,
+    //     items: quote.items || [],
+    //     subtotal: Number(quote.subtotal) || 0,
+    //     discountPercent: Number(quote.discountPercent) || 0,
+    //     discountAmount: Number(quote.discountAmount) || 0,
+    //     discountLabel: quote.discountLabel,
+    //     tax: Number(quote.taxAmount) || 0,
+    //     total: Number(quote.total) || 0,
+    //     bank,
+    //     issuedBy: quote.issuedBy,
+    //     notes: quote.notes
+    //   });
+    //   return res.send(html);
+    // }
 
-    const { generatePdf, needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
+    const { needsRegeneration, getPdfPath } = require('../utils/pdfGenerator');
 
     const needsGen = await needsRegeneration('QUOTATION', id);
 
-    if (needsGen) {
-      await generatePdf('QUOTATION', id);
-    }
+    // if (needsGen) {
+    //   await generatePdf('QUOTATION', id);
+    // }
 
     const fullPath = getPdfPath('QUOTATION', id);
     const filename = quote?.quoteNumber ? `QUO-${quote.quoteNumber}.pdf` : `quote-${id}.pdf`;
@@ -623,12 +649,12 @@ router.post('/:id/email', [
     const recipient = to || quote.customer?.email;
     if (!recipient) return badRequest(res, 'Sila masukkan alamat emel penerima');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('QUOTATION', id);
     const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('QUOTATION', id);
-    }
+    // if (!existsSync(pdfPath)) {
+    //   await generatePdf('QUOTATION', id);
+    // }
 
     const { sendEmail } = require('../utils/email');
     const pdfBuffer = require('fs').readFileSync(pdfPath);
@@ -665,12 +691,12 @@ router.post('/:id/whatsapp', [
 
     if (!quote) return notFound(res, 'Sebut harga tidak ditemui');
 
-    const { generatePdf, getPdfPath } = require('../utils/pdfGenerator');
+    const { getPdfPath } = require('../utils/pdfGenerator');
     const pdfPath = getPdfPath('QUOTATION', id);
     const { existsSync } = require('fs');
-    if (!existsSync(pdfPath)) {
-      await generatePdf('QUOTATION', id);
-    }
+    // if (!existsSync(pdfPath)) {
+    //   await generatePdf('QUOTATION', id);
+    // }
 
     const { getStatus, sendPdf, waitForQrCode } = require('../utils/whatsappClient');
     const status = getStatus();
