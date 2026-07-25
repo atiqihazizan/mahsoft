@@ -304,8 +304,16 @@ const ReceiptInlineEditor = ({ id }) => {
     setPdfLoading(true)
     try {
       const el = receiptRef.current
-      if (!el) throw new Error('Receipt element not found')    
-      const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${el.innerHTML}</body>\n</html>`
+      if (!el) throw new Error('Receipt element not found')
+
+      const clone = el.cloneNode(true)
+
+      clone.querySelectorAll('[data-pdf-hide]').forEach(el => el.remove())
+
+      let html = clone.innerHTML
+      html = html.replace(/Klik untuk edit/g, '')
+
+      html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${html}</body>\n</html>`
       const res = await receiptsAPI.generatePdfFromHtml(id, html)
       if (!res?.success) throw new Error(res?.message || 'PDF generation failed')
       const pdfUrl = receiptsAPI.getPdfUrl(id)
@@ -414,6 +422,7 @@ const ReceiptInlineEditor = ({ id }) => {
                           <span className="text-gray-400 italic">(auto)</span>
                         ) : editingDocNo ? (
                           <input
+                            data-pdf-hide
                             type="text"
                             value={doc?.receiptNumber || ''}
                             onChange={(e) => { setDoc(d => ({ ...d, receiptNumber: e.target.value })); setIsDirty(true) }}
@@ -434,6 +443,7 @@ const ReceiptInlineEditor = ({ id }) => {
                       <td className="border-b border-black text-sm px-2 pt-2 text-center">
                         {editingDate ? (
                           <input
+                            data-pdf-hide
                             type="date"
                             value={docDate}
                             onChange={(e) => setDocDate(e.target.value)}
@@ -460,6 +470,7 @@ const ReceiptInlineEditor = ({ id }) => {
                       <td className="border-b border-black pt-1 align-bottom w-full">
                         {editingCustomer ? (
                           <select
+                            data-pdf-hide
                             value={selectedCustomerId || ''}
                             onChange={handleCustomerSelect}
                             className="text-xs border border-green-500 rounded px-2 py-1 focus:outline-none w-full"
@@ -495,6 +506,7 @@ const ReceiptInlineEditor = ({ id }) => {
                           <div key={item.id || index} className={`relative group ${index > 0 ? 'mt-1' : ''}`}>
                             {activeRowIdx === index ? (
                               <div
+                                data-pdf-hide
                                 ref={descFieldRef}
                                 onClick={(e) => e.stopPropagation()}
                                 onBlur={(e) => {
@@ -537,6 +549,7 @@ const ReceiptInlineEditor = ({ id }) => {
                     >Ringgit :
                       {editingTotal ? (
                         <input
+                          data-pdf-hide
                           type="number" min="0" step="0.01"
                           value={totalEditValue}
                           onChange={(e) => setTotalEditValue(e.target.value)}

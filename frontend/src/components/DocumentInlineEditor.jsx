@@ -537,7 +537,19 @@ const DocumentInlineEditor = ({ id, docType }) => {
     try {
       const el = docRef.current
       if (!el) throw new Error('Document element not found')
-      const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${el.innerHTML}</body>\n</html>`
+
+      const clone = el.cloneNode(true)
+
+      clone.querySelectorAll('[data-pdf-hide]').forEach(el => el.remove())
+
+      if (Number(discountAmount) === 0 && Number(taxAmount) === 0) {
+        clone.querySelectorAll('[data-pdf-hide-if="noDiscountTax"]').forEach(el => el.remove())
+      }
+
+      let html = clone.innerHTML
+      html = html.replace(/Click to edit section/g, '')
+      html = html.replace(/Click to edit/g, '')
+      html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${html}</body>\n</html>`
       const res = await config.api.generatePdfFromHtml(id, html)
       if (!res?.success) throw new Error(res?.message || 'PDF generation failed')
       const pdfUrl = config.api.getPdfUrl(id)
@@ -670,7 +682,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       <td className="align-top pl-1" style={{ width: '70%' }}>
                         {editingCompany ? (
                           <div onClick={e => e.stopPropagation()}>
-                            <select
+                            <select data-pdf-hide
                               value={selectedCompanyId || ''}
                               onChange={e => handleCompanySelect(e.target.value)}
                               autoFocus
@@ -713,7 +725,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                     <tr>
                       <td className="w-1/2 align-top">
                         {editingCustomer ? (
-                          <div>
+                          <div data-pdf-hide>
                             <CustomerSearchDropdown
                               customers={customers}
                               onSelect={(cust) => { handleCustomerSelect(cust); setEditingCustomer(false) }}
@@ -721,27 +733,27 @@ const DocumentInlineEditor = ({ id, docType }) => {
                               autoFocus
                             />
                           </div>
-                        ) : (
-                          <div className="cursor-pointer group" onClick={() => setEditingCustomer(true)}>
-                            {doc?.customer ? (
-                              <>
-                                <p className="font-bold text-xs m-0 group-hover:text-green-700">{doc.customer.name}</p>
-                                <p className="text-xs text-gray-700 m-0">{doc.customer.address || ''}</p>
-                                {(doc.customer.phone || doc.customer.mobile) && (
-                                  <p className="text-xs text-gray-700 mt-2">
-                                    {doc.customer.phone ? `Tel: ${doc.customer.phone}` : ''}
-                                    {doc.customer.mobile ? `  Mobile: ${doc.customer.mobile}` : ''}
-                                  </p>
-                                )}
-                                {doc.customer?.attn && (
-                                  <p className="text-xs font-bold text-gray-700 mt-1.5">Attn : {doc.customer.attn}</p>
-                                )}
-                              </>
                             ) : (
-                              <span className="text-gray-400 italic text-xs">Click to select customer</span>
+                              <div className="cursor-pointer group" onClick={() => setEditingCustomer(true)}>
+                                {doc?.customer ? (
+                                  <>
+                                    <p className="font-bold text-xs m-0 group-hover:text-green-700">{doc.customer.name}</p>
+                                    <p className="text-xs text-gray-700 m-0">{doc.customer.address || ''}</p>
+                                    {(doc.customer.phone || doc.customer.mobile) && (
+                                      <p className="text-xs text-gray-700 mt-2">
+                                        {doc.customer.phone ? `Tel: ${doc.customer.phone}` : ''}
+                                        {doc.customer.mobile ? `  Mobile: ${doc.customer.mobile}` : ''}
+                                      </p>
+                                    )}
+                                    {doc.customer?.attn && (
+                                      <p className="text-xs font-bold text-gray-700 mt-1.5">Attn : {doc.customer.attn}</p>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span data-pdf-hide className="text-gray-400 italic text-xs">Click to select customer</span>
+                                )}
+                              </div>
                             )}
-                          </div>
-                        )}
                       </td>
                       <td className="w-1/2 align-top text-right">
                         <table className="ml-auto border-collapse">
@@ -753,7 +765,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 {isCreateMode ? (
                                   <span className="text-gray-400">(auto)</span>
                                 ) : editingDocNo ? (
-                                  <input
+                                  <input data-pdf-hide
                                     type="text"
                                     value={doc?.[config.docNumberField] || ''}
                                     onChange={(e) => { setDoc(d => ({ ...d, [config.docNumberField]: e.target.value })); setIsDirty(true) }}
@@ -773,7 +785,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                               <td className="text-center text-xs px-1 text-gray-500">:</td>
                               <td className="text-right text-xs whitespace-nowrap text-gray-500">
                                 {editingDate ? (
-                                  <input
+                                  <input data-pdf-hide
                                     type="date"
                                     value={docDate}
                                     onChange={(e) => setDocDate(e.target.value)}
@@ -794,17 +806,17 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 <td className="text-center text-xs px-1 text-gray-500">:</td>
                                 <td className="text-right text-xs whitespace-nowrap text-gray-500">
                                   {editingSecondDate ? (
-                                    <input
-                                      type="date"
-                                      value={docSecondDate}
-                                      onChange={(e) => setDocSecondDate(e.target.value)}
-                                      onBlur={() => handleSecondDateChange(docSecondDate)}
-                                      className="w-28 text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-green-500"
-                                      autoFocus
-                                    />
-                                  ) : (
-                                    <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingSecondDate(true)}>
-                                      {formatDate(docSecondDate)}
+                                  <input data-pdf-hide
+                                    type="date"
+                                    value={docSecondDate}
+                                    onChange={(e) => setDocSecondDate(e.target.value)}
+                                    onBlur={() => handleSecondDateChange(docSecondDate)}
+                                    className="w-28 text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-green-500"
+                                    autoFocus
+                                  />
+                                ) : (
+                                  <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingSecondDate(true)}>
+                                    {formatDate(docSecondDate)}
                                     </span>
                                   )}
                                 </td>
@@ -819,21 +831,22 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
                 <div className="mt-3">
                   {editingSubject ? (
-                    <input
+                    <input data-pdf-hide
                       type="text"
                       value={subject}
                       onChange={(e) => { setSubject(e.target.value.toUpperCase()); markDirty() }}
                       onBlur={() => setEditingSubject(false)}
                       autoFocus
-                      placeholder="E.G. QUOTATION FOR SOFTWARE DEVELOPMENT SERVICES"
+                      placeholder="E.G. SOFTWARE DEVELOPMENT SERVICES"
                       className="mt-10 mb-3 w-full text-sm font-semibold uppercase border-b border-green-500 focus:outline-none py-0.5 text-gray-800 placeholder-gray-300"
                     />
                   ) : (
                     <div
                       className="mt-10 mb-3 cursor-pointer text-sm font-semibold uppercase text-gray-800 hover:text-green-700 py-0.5 min-h-[1.2rem]"
+                      data-pdf-hide={subject ? undefined : true}
                       onClick={() => setEditingSubject(true)}
                     >
-                      {subject || <span className="text-gray-300 font-normal italic">Click to add subject...</span>}
+                      {subject || <span data-pdf-hide className="text-gray-300 font-normal italic">Click to add subject...</span>}
                     </div>
                   )}
                 </div>
@@ -888,7 +901,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 <>
                                   <td className="py-2 px-1 align-top text-xs leading-relaxed font-bold text-sm" colSpan={(showQtyPrice || activeRowIdx !== null) ? 4 : 2}>
                                     {isActive ? (
-                                      <input
+                                      <input data-pdf-hide
                                         autoFocus
                                         value={item.description}
                                         onChange={(e) => handleDescriptionChange(index, e.target.value)}
@@ -905,7 +918,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                     <span className="text-gray-300">-</span>
                                   </td>
                                   <td className="py-2 px-1 text-center align-top w-6">
-                                    <button
+                                    <button data-pdf-hide
                                       onClick={(e) => { e.stopPropagation(); handleDeleteItem(index) }}
                                       className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity text-sm leading-none"
                                       title="Delete section"
@@ -919,6 +932,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                   <td className="py-2 px-1 align-top text-xs leading-relaxed">
                                     {isActive ? (
                                       <div
+                                        data-pdf-hide
                                         ref={activeEditorRef}
                                         onClick={(e) => e.stopPropagation()}
                                       >
@@ -932,25 +946,25 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                     ) : item.description ? (
                                       <span dangerouslySetInnerHTML={{ __html: renderMarkdown(item.description) }} />
                                     ) : (
-                                      <span className="text-gray-400 italic">Click to edit</span>
+                                      <span data-pdf-hide className="text-gray-400 italic">Click to edit</span>
                                     )}
                                   </td>
                                   {(showQtyPrice || isActive) && (
                                     <td className="py-2 px-1 text-center text-xs align-top whitespace-nowrap w-[1%]">
                                       {isActive ? (
-                                        <input
-                                          type="number"
-                                          min="0"
-                                          step="1"
-                                          value={qtyEditValue}
-                                          onChange={(e) => setQtyEditValue(e.target.value)}
-                                          onBlur={() => handleQtyChange(index, qtyEditValue)}
-                                          onKeyDown={(e) => {
-                                            if (e.key === 'Enter') handleQtyChange(index, qtyEditValue)
-                                          }}
-                                          onClick={(e) => e.stopPropagation()}
-                                          className="w-16 text-center border border-green-500 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-green-500"
-                                        />
+                                  <input data-pdf-hide
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={qtyEditValue}
+                                    onChange={(e) => setQtyEditValue(e.target.value)}
+                                    onBlur={() => handleQtyChange(index, qtyEditValue)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') handleQtyChange(index, qtyEditValue)
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-16 text-center border border-green-500 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-green-500"
+                                  />
                                       ) : (
                                         <span className="hover:text-green-700 hover:font-semibold">
                                           {Number(item.quantity) || ''}
@@ -961,19 +975,19 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                   {(showQtyPrice || isActive) && (
                                     <td className="py-2 px-1 text-right text-xs align-top whitespace-nowrap w-[1%]">
                                       {isActive ? (
-                                        <input
-                                          type="number"
-                                          min="0"
-                                          step="0.01"
-                                          value={priceEditValue}
-                                          onChange={(e) => setPriceEditValue(e.target.value)}
-                                          onBlur={() => handlePriceChange(index, priceEditValue)}
-                                          onKeyDown={(e) => {
-                                            if (e.key === 'Enter') handlePriceChange(index, priceEditValue)
-                                          }}
-                                          onClick={(e) => e.stopPropagation()}
-                                          className="w-20 text-right border border-green-500 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-green-500"
-                                        />
+                                  <input data-pdf-hide
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={priceEditValue}
+                                    onChange={(e) => setPriceEditValue(e.target.value)}
+                                    onBlur={() => handlePriceChange(index, priceEditValue)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') handlePriceChange(index, priceEditValue)
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-20 text-right border border-green-500 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-green-500"
+                                  />
                                       ) : (
                                         <span className="hover:text-green-700 hover:font-semibold">
                                           {Number(item.unitPrice) ? formatCurrency(item.unitPrice) : ''}
@@ -986,14 +1000,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                   </td>
                                   <td className="py-2 px-1 text-center align-top w-6">
                                     {isActive ? (
-                                      <button
+                                      <button data-pdf-hide
                                         onClick={(e) => { e.stopPropagation(); setActiveRowIdx(null) }}
                                         className="text-green-600 hover:text-green-800 text-xs font-bold"
                                       >
                                         ✓
                                       </button>
                                     ) : (
-                                      <button
+                                      <button data-pdf-hide
                                         onClick={(e) => { e.stopPropagation(); handleDeleteItem(index) }}
                                         className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity text-sm leading-none"
                                         title="Delete item"
@@ -1013,7 +1027,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                 </div>
 
                 <div className="flex gap-2 mt-3">
-                  <button
+                  <button data-pdf-hide
                     onClick={handleAddItem}
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors"
                   >
@@ -1022,7 +1036,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                     </svg>
                     Add Item
                   </button>
-                  <button
+                  <button data-pdf-hide
                     onClick={handleAddSection}
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
                   >
@@ -1067,14 +1081,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
                       <td className="w-1/2 align-top text-right">
                         <table className="ml-auto border-collapse">
                           <tbody>
-                            <tr>
+                            <tr data-pdf-hide-if="noDiscountTax">
                               <td className="text-left text-[0.7rem] text-gray-600 py-0.5 pr-4">Subtotal</td>
                               <td className="text-right text-[0.7rem] py-0.5 min-w-[90px]">{formatCurrency(subtotal)}</td>
                             </tr>
-                            <tr>
+                            <tr data-pdf-hide-if="noDiscountTax">
                               <td className="text-left text-[0.7rem] text-gray-600 py-0.5 pr-4 whitespace-nowrap">
                                 {editingDiscountLabel ? (
-                                  <input
+                                  <input data-pdf-hide
                                     type="text"
                                     value={doc?.discountLabel || ''}
                                     placeholder="Discount"
@@ -1089,7 +1103,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                   </span>
                                 )}
                                 {editingDiscount ? (
-                                  <input
+                                  <input data-pdf-hide
                                     type="number"
                                     min="0" max="100" step="0.1"
                                     value={doc?.discountPercent || 0}
@@ -1113,11 +1127,11 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 {discountAmount > 0 ? formatCurrency(-discountAmount) : '—'}
                               </td>
                             </tr>
-                            <tr>
+                            <tr data-pdf-hide-if="noDiscountTax">
                               <td className="text-left text-[0.7rem] text-gray-600 py-0.5 pr-4">Tax</td>
                               <td className="text-right text-[0.7rem] py-0.5">
                                 {editingTax ? (
-                                  <input
+                                  <input data-pdf-hide
                                     type="number"
                                     min="0" step="0.01"
                                     value={doc?.tax || doc?.taxAmount || 0}
@@ -1137,7 +1151,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
                                 )}
                               </td>
                             </tr>
-                            <tr>
+                            <tr data-pdf-hide-if="noDiscountTax">
                               <td className="border-t border-gray-700 pt-1" />
                               <td className="border-t border-gray-700 pt-1" />
                             </tr>
@@ -1168,14 +1182,14 @@ const DocumentInlineEditor = ({ id, docType }) => {
 
                 <div className="mt-4">
                   {editingNotes ? (
-                    <div data-color-mode="light">
+                    <div data-pdf-hide data-color-mode="light">
                       <DescriptionField
                         value={notes}
                         onChange={(e) => handleNotesChange(e.target.value)}
                         minHeight={80}
                         placeholder="Click to add notes..."
                       />
-                      <button
+                      <button data-pdf-hide
                         onClick={() => setEditingNotes(false)}
                         className="mt-1 px-3 py-1 text-xs font-medium text-white bg-green-600 rounded hover:bg-green-700 transition-colors"
                       >
@@ -1185,12 +1199,13 @@ const DocumentInlineEditor = ({ id, docType }) => {
                   ) : (
                     <div
                       className="text-xs text-gray-600 cursor-pointer hover:text-green-700"
+                      data-pdf-hide={notes ? undefined : true}
                       onClick={() => setEditingNotes(true)}
                     >
                       {notes ? (
                         <span dangerouslySetInnerHTML={{ __html: renderMarkdown(notes) }} />
                       ) : (
-                        <span className="text-gray-400 italic">Click to add notes...</span>
+                        <span data-pdf-hide className="text-gray-400 italic">Click to add notes...</span>
                       )}
                     </div>
                   )}

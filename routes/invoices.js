@@ -788,4 +788,30 @@ router.post('/:id/revise', [
   }
 })
 
+// POST /api/v1/invoices/:id/pdf-from-html - Generate PDF dari frontend HTML
+router.post('/:id/pdf-from-html', [
+  param('id').isString().withMessage('ID tidak sah'),
+  handleValidationErrors
+], async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { html } = req.body;
+    if (!html) return badRequest(res, 'HTML diperlukan');
+
+    const prisma = require('../utils/prisma');
+    const { htmlToPdf } = require('../utils/htmlToPdf');
+    const { relativePath } = await htmlToPdf(html, 'INVOICE', id);
+
+    await prisma.invoice.update({
+      where: { id },
+      data: { pdfPath: relativePath, pdfGeneratedAt: new Date() }
+    });
+
+    success(res, { pdfPath: relativePath }, 'PDF berjaya dijana');
+  } catch (err) {
+    console.error('Error generating invoice PDF from HTML:', err);
+    error(res, 'Ralat menjana PDF');
+  }
+});
+
 module.exports = router;
