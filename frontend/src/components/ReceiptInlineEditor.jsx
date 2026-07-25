@@ -376,14 +376,8 @@ const ReceiptInlineEditor = ({ id }) => {
     setPdfLoading(true)
     try {
       const el = receiptRef.current
-      if (!el) throw new Error('Receipt element not found')
-
-      const html = `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>
-<body>${el.innerHTML}</body>
-</html>`
-
+      if (!el) throw new Error('Receipt element not found')    
+      const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><style>body{margin:0;padding:0}</style></head>\n<body>${el.innerHTML}</body>\n</html>`
       const res = await receiptsAPI.generatePdfFromHtml(id, html)
       if (!res?.success) throw new Error(res?.message || 'PDF generation failed')
       const pdfUrl = receiptsAPI.getPdfUrl(id)
@@ -457,216 +451,227 @@ const ReceiptInlineEditor = ({ id }) => {
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
           <div className="flex-1 overflow-y-auto p-6">
-            <div ref={receiptRef} className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200 p-8 md:p-10" style={{ fontFamily: "'Times New Roman', Times, serif", minHeight: '297mm' }}>
-              {/* HEADER */}
-              <div className="flex items-center gap-4 mb-5">
-                <div className="flex-shrink-0">
-                  <img src={logoUrl} alt="Logo" className="h-16 w-auto object-contain" onError={(e) => { e.target.style.display = 'none' }} />
+            <div ref={receiptRef} className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '297mm' }}>
+              <div className='px-16 py-14'>
+                {/* HEADER */}
+                <div className="flex items-center gap-4 mb-5">
+                  <div className="flex-shrink-0">
+                    <img src={logoUrl} alt="Logo" className="h-16 w-auto object-contain" onError={(e) => { e.target.style.display = 'none' }} />
+                  </div>
+                  <div className="flex-1 text-center">
+                    <h1 className="text-lg font-bold tracking-wide text-gray-900" style={{ fontFamily: "'Audiowide', cursive" }}>
+                      {company?.name || '-'}
+                      {company?.registration && <span className="text-xs font-normal text-gray-600 pl-1" style={{fontFamily:"arial"}}>{company.registration}</span>}
+                    </h1>
+                    {/* {company?.registration && <p className="text-xs text-gray-600">{company.registration}</p>} */}
+                    {company?.address && (
+                      <div className="text-xs text-gray-600 mt-0.5 leading-relaxed">
+                        {company.address}
+                      </div>
+                    )}
+                    {(company?.phone || company?.email) && (
+                      <div className="text-xs text-gray-600 mt-0.5">
+                        {company.phone && <span>Tel: {company.phone}</span>}
+                        {company.phone && company.email && <span className="mx-1">|</span>}
+                        {company.email && <span>{company.email}</span>}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="flex-1 text-center">
-                  <h1 className="text-lg font-bold tracking-wide text-gray-900" style={{ fontFamily: "'Audiowide', cursive" }}>
-                    {company?.name || '-'}
-                    {company?.registration && <span className="text-xs font-normal text-gray-600 pl-1" style={{fontFamily:"arial"}}>{company.registration}</span>}
-                  </h1>
-                  {/* {company?.registration && <p className="text-xs text-gray-600">{company.registration}</p>} */}
-                  {company?.address && (
-                    <div className="text-xs text-gray-600 mt-0.5 leading-relaxed">
-                      {company.address}
-                    </div>
-                  )}
-                  {(company?.phone || company?.email) && (
-                    <div className="text-xs text-gray-600 mt-0.5">
-                      {company.phone && <span>Tel: {company.phone}</span>}
-                      {company.phone && company.email && <span className="mx-1">|</span>}
-                      {company.email && <span>{company.email}</span>}
-                    </div>
-                  )}
-                </div>
-              </div>
 
-              <hr className="border-gray-700 mb-4" />
-              <h2 className="text-center text-base font-bold underline underline-offset-4 mb-5" style={{ fontFamily: "'Audiowide', cursive", letterSpacing: '0.2em' }}>RESIT</h2>
+                <hr className="border-gray-700 mb-4" />
+                <h2 className="text-center text-base font-bold underline underline-offset-4 mb-5" style={{ fontFamily: "'Audiowide', cursive", letterSpacing: '0.2em' }}>RESIT</h2>
 
-              {/* No + Tarikh */}
-              <table className="w-full border-collapse mb-5">
-                <tbody>
-                  <tr>
-                    <td className="w-[75%]" />
-                    <td className="text-right text-sm whitespace-nowrap align-bottom pr-2 pb-0">No :</td>
-                    <td className="border-b border-black text-sm px-2 min-w-[120px] text-center">
-                      {isCreateMode ? (
-                        <span className="text-gray-400 italic">(auto)</span>
-                      ) : editingDocNo ? (
-                        <input
-                          type="text"
-                          value={doc?.receiptNumber || ''}
-                          onChange={(e) => { setDoc(d => ({ ...d, receiptNumber: e.target.value })); setIsDirty(true) }}
-                          onBlur={() => setEditingDocNo(false)}
-                          className="w-full text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none"
-                          autoFocus
-                        />
-                      ) : (
-                        <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingDocNo(true)}>
-                          {doc?.receiptNumber || '—'}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td />
-                    <td className="text-right text-sm whitespace-nowrap align-bottom pr-2 pb-0">Tarikh :</td>
-                    <td className="border-b border-black text-sm px-2 pt-2 text-center">
-                      {editingDate ? (
-                        <input
-                          type="date"
-                          value={docDate}
-                          onChange={(e) => setDocDate(e.target.value)}
-                          onBlur={() => handleDateChange(docDate)}
-                          className="w-full text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none"
-                          autoFocus
-                        />
-                      ) : (
-                        <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingDate(true)}>
-                          {fmtDDMMYYYY(docDate)}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                {/* No + Tarikh */}
+                <table className="w-full border-collapse mb-5">
+                  <tbody>
+                    <tr>
+                      <td className="w-[75%]" />
+                      <td className="text-right text-sm whitespace-nowrap align-bottom pr-2 pb-0">No :</td>
+                      <td className="border-b border-black text-sm px-2 min-w-[120px] text-center">
+                        {isCreateMode ? (
+                          <span className="text-gray-400 italic">(auto)</span>
+                        ) : editingDocNo ? (
+                          <input
+                            type="text"
+                            value={doc?.receiptNumber || ''}
+                            onChange={(e) => { setDoc(d => ({ ...d, receiptNumber: e.target.value })); setIsDirty(true) }}
+                            onBlur={() => setEditingDocNo(false)}
+                            className="w-full text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none"
+                            autoFocus
+                          />
+                        ) : (
+                          <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingDocNo(true)}>
+                            {doc?.receiptNumber || '—'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td />
+                      <td className="text-right text-sm whitespace-nowrap align-bottom pr-2 pb-0">Tarikh :</td>
+                      <td className="border-b border-black text-sm px-2 pt-2 text-center">
+                        {editingDate ? (
+                          <input
+                            type="date"
+                            value={docDate}
+                            onChange={(e) => setDocDate(e.target.value)}
+                            onBlur={() => handleDateChange(docDate)}
+                            className="w-full text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none"
+                            autoFocus
+                          />
+                        ) : (
+                          <span className="cursor-pointer hover:text-green-700" onClick={() => setEditingDate(true)}>
+                            {fmtDDMMYYYY(docDate)}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
 
-              {/* Diterima Dari + Wang Yang Diterima + Untuk Bayaran */}
-              <table className="w-full border-collapse mb-3 text-sm">
-                <tbody>
-                  {/* Diterima Dari */}
-                  <tr>
-                    <td className="whitespace-nowrap pr-2 align-bottom w-[145px]">Diterima Dari :</td>
-                    <td className="border-b border-black pt-1 align-bottom w-full">
-                      {editingCustomer ? (
-                        <select
-                          value={selectedCustomerId || ''}
-                          onChange={handleCustomerSelect}
-                          className="text-xs border border-green-500 rounded px-2 py-1 focus:outline-none w-full"
-                          autoFocus
-                        >
-                          <option value="">Select customer...</option>
-                          {customers.map(c => (
-                            <option key={c.id} value={c.id}>{c.name}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <div className="cursor-pointer hover:text-green-700" onClick={() => setEditingCustomer(true)}>
-                          {doc?.customer?.name || '-'}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
+                {/* Diterima Dari + Wang Yang Diterima + Untuk Bayaran */}
+                <table className="w-full border-collapse mb-3 text-sm">
+                  <tbody>
+                    {/* Diterima Dari */}
+                    <tr>
+                      <td className="whitespace-nowrap pr-2 align-bottom w-[145px]">Diterima Dari :</td>
+                      <td className="border-b border-black pt-1 align-bottom w-full">
+                        {editingCustomer ? (
+                          <select
+                            value={selectedCustomerId || ''}
+                            onChange={handleCustomerSelect}
+                            className="text-xs border border-green-500 rounded px-2 py-1 focus:outline-none w-full"
+                            autoFocus
+                          >
+                            <option value="">Select customer...</option>
+                            {customers.map(c => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="cursor-pointer hover:text-green-700" onClick={() => setEditingCustomer(true)}>
+                            {doc?.customer?.name || '-'}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
 
-                  {/* Wang Yang Diterima */}
-                  <tr>
-                    <td className="whitespace-nowrap pr-2 align-bottom">Wang Yang Diterima :</td>
-                    <td className="border-b border-black pt-3 align-bottom leading-relaxed">
-                      {numberToMalay(total)}
-                    </td>
-                  </tr>
+                    {/* Wang Yang Diterima */}
+                    <tr>
+                      <td className="whitespace-nowrap pr-2 align-bottom">Wang Yang Diterima :</td>
+                      <td className="border-b border-black pt-3 align-bottom leading-relaxed">
+                        {numberToMalay(total)}
+                      </td>
+                    </tr>
 
-                  {/* Untuk Bayaran */}
-                  <tr>
-                    <td className="whitespace-nowrap pr-2 align-top pt-3">Untuk Bayaran :</td>
-                    <td className="border-b border-black align-top"
-                      onClick={() => activeRowIdx === null && setActiveRowIdx(0)}>
-                      {items.map((item, index) => (
-                        <div key={item.id || index} className={index > 0 ? 'mt-1' : ''}>
-                          {activeRowIdx === index ? (
-                            <div
-                              ref={descFieldRef}
-                              onClick={(e) => e.stopPropagation()}
-                              onBlur={(e) => {
-                                if (!e.currentTarget.contains(e.relatedTarget)) {
-                                  setActiveRowIdx(null)
-                                }
-                              }}
-                              tabIndex={-1}
-                            >
-                              <DescriptionField
-                                value={item.description}
-                                onChange={(e) => { handleDescriptionChange(index, e.target.value); markDirty() }}
-                                minHeight={60}
-                                placeholder="Description..."
+                    {/* Untuk Bayaran */}
+                    <tr>
+                      <td className="whitespace-nowrap pr-2 align-top pt-3">Untuk Bayaran :</td>
+                      <td className="border-b border-black align-top"
+                        onClick={() => activeRowIdx === null && setActiveRowIdx(0)}>
+                        {items.map((item, index) => (
+                          <div key={item.id || index} className={`relative group ${index > 0 ? 'mt-1' : ''}`}>
+                            {activeRowIdx === index ? (
+                              <div
+                                ref={descFieldRef}
+                                onClick={(e) => e.stopPropagation()}
+                                onBlur={(e) => {
+                                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                                    setActiveRowIdx(null)
+                                  }
+                                }}
+                                tabIndex={-1}
+                              >
+                                <DescriptionField
+                                  value={item.description}
+                                  onChange={(e) => { handleDescriptionChange(index, e.target.value); markDirty() }}
+                                  minHeight={60}
+                                  placeholder="Description..."
+                                />
+                              </div>
+                            ) : (
+                              <div
+                                onClick={(e) => { e.stopPropagation(); setActiveRowIdx(index) }}
+                                className="cursor-pointer hover:text-green-700 pt-3 pr-6"
+                                dangerouslySetInnerHTML={{
+                                  __html: renderMarkdown(item.description) ||
+                                  '<span class="text-gray-400 italic text-xs">Klik untuk edit</span>'
+                                }}
                               />
-                            </div>
-                          ) : (
-                            <div
-                              onClick={(e) => { e.stopPropagation(); setActiveRowIdx(index) }}
-                              className="cursor-pointer hover:text-green-700 pt-3"
-                              dangerouslySetInnerHTML={{
-                                __html: renderMarkdown(item.description) ||
-                                '<span class="text-gray-400 italic text-xs">Klik untuk edit</span>'
-                              }}
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                            )}
+                            {items.length > 1 && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleDeleteItem(index) }}
+                                className="absolute top-3 right-0 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity text-sm leading-none"
+                                title="Padam baris"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
 
-              {/*
-              <div className="flex gap-2 mt-2 mb-4">
-                <button onClick={handleAddItem} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                  Add Item
-                </button>
-                <button onClick={handleAddSection} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                  Add Section
-                </button>
-              </div>
-              */}
-
-              {/* FOOTER */}
-              <div className="flex justify-between items-end mt-10">
-                <div className="text-sm">
-                  <p 
-                    className="mb-2"
-                    onClick={() => { setEditingTotal(true); setTotalEditValue(String(total || '')) }}
-                  >Ringgit :
-                    {editingTotal ? (
-                      <input
-                        type="number" min="0" step="0.01"
-                        value={totalEditValue}
-                        onChange={(e) => setTotalEditValue(e.target.value)}
-                        onBlur={() => {
-                          const val = parseFloat(totalEditValue) || 0
-                          setItems(prev => prev.map((it, i) =>
-                            i === 0 ? { ...it, unitPrice: val, amount: val, quantity: 1 } : it
-                          ))
-                          setEditingTotal(false)
-                          markDirty()
-                        }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur() }}
-                        className="font-bold text-base border border-green-500 rounded px-2 py-0.5 w-36 focus:outline-none"
-                        autoFocus
-                      />
-                    ) : (
-                      <span
-                        className="ml-2 font-bold text-base cursor-pointer hover:text-green-700"
-                        onClick={() => { setEditingTotal(true); setTotalEditValue(String(total || '')) }}
-                      >
-                        {formatCurrency(total)}
-                      </span>
-                    )}
-                  </p>
+                {/*
+                <div className="flex gap-2 mt-2 mb-4">
+                  <button onClick={handleAddItem} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                    Add Item
+                  </button>
+                  <button onClick={handleAddSection} className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    Add Section
+                  </button>
                 </div>
-                <div className="text-center">
-                  {company?.manager && <p className="text-sm mb-1">Dikeluarkan :</p>}
-                  <div className="border-t border-black pt-1 min-w-[120px] text-center">
-                    {company?.manager ? (
-                      <p className="text-sm italic font-semibold">{company.manager}</p>
-                    ) : (
-                      <p className="border border-dashed border-gray-300 text-gray-400 text-xs px-6 py-2">Cop / Tandatangan</p>
-                    )}
+                */}
+
+                {/* FOOTER */}
+                <div className="flex justify-between items-end mt-10">
+                  <div className="text-sm">
+                    <p 
+                      className="mb-2"
+                      onClick={() => { setEditingTotal(true); setTotalEditValue(String(total || '')) }}
+                    >Ringgit :
+                      {editingTotal ? (
+                        <input
+                          type="number" min="0" step="0.01"
+                          value={totalEditValue}
+                          onChange={(e) => setTotalEditValue(e.target.value)}
+                          onBlur={() => {
+                            const val = parseFloat(totalEditValue) || 0
+                            setItems(prev => prev.map((it, i) =>
+                              i === 0 ? { ...it, unitPrice: val, amount: val, quantity: 1 } : it
+                            ))
+                            setEditingTotal(false)
+                            markDirty()
+                          }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur() }}
+                          className="font-bold text-base border border-green-500 rounded px-2 py-0.5 w-36 focus:outline-none"
+                          autoFocus
+                        />
+                      ) : (
+                        <span
+                          className="ml-2 font-bold text-base cursor-pointer hover:text-green-700"
+                          onClick={() => { setEditingTotal(true); setTotalEditValue(String(total || '')) }}
+                        >
+                          {formatCurrency(total)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    {company?.manager && <p className="text-sm mb-1">Dikeluarkan :</p>}
+                    <div className="border-t border-black pt-1 min-w-[120px] text-center">
+                      {company?.manager ? (
+                        <p className="text-sm italic font-semibold">{company.manager}</p>
+                      ) : (
+                        <p className="border border-dashed border-gray-300 text-gray-400 text-xs px-6 py-2">Cop / Tandatangan</p>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
