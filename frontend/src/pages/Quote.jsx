@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PageWrapper } from '../components'
-import { DataTable, StatusBadge, CurrencyFormat, DateFormat, ExpiryStatus, TableCell } from '../components'
+import { DataTable, StatusBadge, CurrencyFormat, DateFormat, TableCell } from '../components'
 import { quotesAPI } from '../utils/apiClient'
 
 const Quote = () => {
