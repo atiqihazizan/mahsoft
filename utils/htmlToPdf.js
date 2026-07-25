@@ -75,6 +75,7 @@ async function htmlToPdf(html, docType, id) {
     const pdfBuffer = await page.pdf({
       ...pdfOptions,
       // scale: 0.75,
+      scale: 0.90,
       // margin: { top: '10mm', bottom: '10mm', left: '12mm', right: '12mm' }
     })
 
