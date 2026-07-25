@@ -151,7 +151,8 @@ const ReceiptInlineEditor = ({ id }) => {
             manager: defaultCompany.manager || '',
             logo: defaultCompany.logo || null
           })
-          setDoc({ customer: null, status: 'DRAFT', discountPercent: 0, discountAmount: 0, discountLabel: '', taxRate: 0 })
+          // setDoc({ customer: null, status: 'DRAFT', discountPercent: 0, discountAmount: 0, discountLabel: '', taxRate: 0 })
+          setDoc({ customer: null, status: 'DRAFT' })
           setDocDate(new Date().toISOString().slice(0, 10))
           setItems([{ id: Date.now(), description: '', quantity: 1, unitPrice: 0, amount: 0, variant: 'structured', listType: 'ul', spacing: 'normal' }])
           setNotes('')
@@ -327,9 +328,9 @@ const ReceiptInlineEditor = ({ id }) => {
         companyId: selectedCompanyId || doc?.companyId,
         date: docDate,
         notes: notes,
-        discountPercent: doc?.discountPercent || 0,
-        discountAmount: doc?.discountAmount || 0,
-        discountLabel: doc?.discountLabel || '',
+        // discountPercent: doc?.discountPercent || 0,
+        // discountAmount: doc?.discountAmount || 0,
+        // discountLabel: doc?.discountLabel || '',
         taxRate: taxRate,
         subtotal: subtotal,
         total: total,
@@ -642,10 +643,10 @@ const ReceiptInlineEditor = ({ id }) => {
                           value={totalEditValue}
                           onChange={(e) => setTotalEditValue(e.target.value)}
                           onBlur={() => {
-                            const val = parseFloat(totalEditValue) || 0
-                            setItems(prev => prev.map((it, i) =>
-                              i === 0 ? { ...it, unitPrice: val, amount: val, quantity: 1 } : it
-                            ))
+                            // const val = parseFloat(totalEditValue) || 0
+                            // setItems(prev => prev.map((it, i) =>
+                            //   i === 0 ? { ...it, unitPrice: val, amount: val, quantity: 1 } : it
+                            // ))
                             setEditingTotal(false)
                             markDirty()
                           }}
@@ -760,22 +761,6 @@ const ReceiptInlineEditor = ({ id }) => {
                   <span className="text-gray-500">Items</span>
                   <span className="text-gray-900">{billableItems.length}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">Subtotal</span>
-                  <span className="text-gray-900"><CurrencyFormat amount={subtotal} /></span>
-                </div>
-                {discountAmount > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">{doc?.discountLabel || 'Discount'}{doc?.discountPercent > 0 ? ` (${doc.discountPercent}%)` : ''}</span>
-                    <span className="text-red-600"><CurrencyFormat amount={-discountAmount} /></span>
-                  </div>
-                )}
-                {taxRate > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Tax ({taxRate}%)</span>
-                    <span className="text-gray-900"><CurrencyFormat amount={taxAmount} /></span>
-                  </div>
-                )}
                 <div className="border-t border-gray-200 pt-1.5 flex justify-between text-sm font-semibold">
                   <span className="text-gray-700">Total</span>
                   <span className="text-gray-900"><CurrencyFormat amount={total} /></span>
@@ -794,30 +779,6 @@ const ReceiptInlineEditor = ({ id }) => {
                     <span className="cursor-pointer text-gray-900 hover:text-green-700" onClick={() => setEditingDocNo(true)}>
                       {doc?.receiptNumber || '—'}
                     </span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-500">Discount Label</span>
-                  {editingDiscountLabel ? (
-                    <input type="text" value={doc?.discountLabel || ''} placeholder="Discount" onChange={(e) => { setDoc(d => ({ ...d, discountLabel: e.target.value })); setIsDirty(true) }} onBlur={() => setEditingDiscountLabel(false)} className="w-24 text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none" autoFocus />
-                  ) : (
-                    <span className="cursor-pointer text-gray-900 hover:text-green-700" onClick={() => setEditingDiscountLabel(true)}>{doc?.discountLabel || 'Discount'}</span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-500">Discount %</span>
-                  {editingDiscount ? (
-                    <input type="number" min="0" max="100" step="0.1" value={doc?.discountPercent || 0} onChange={(e) => { const pct = parseFloat(e.target.value) || 0; setDoc(d => ({ ...d, discountPercent: pct, discountAmount: (subtotal * pct) / 100 })); setIsDirty(true) }} onBlur={() => setEditingDiscount(false)} className="w-16 text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none text-right" autoFocus />
-                  ) : (
-                    <span className="cursor-pointer text-gray-900 hover:text-green-700" onClick={() => setEditingDiscount(true)}>{doc?.discountPercent || 0}%</span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-500">Tax Rate</span>
-                  {editingTaxRate ? (
-                    <input type="number" min="0" step="0.1" value={taxRate} onChange={(e) => { setDoc(d => ({ ...d, taxRate: parseFloat(e.target.value) || 0 })); setIsDirty(true) }} onBlur={() => setEditingTaxRate(false)} className="w-16 text-xs border border-green-500 rounded px-1 py-0.5 focus:outline-none text-right" autoFocus />
-                  ) : (
-                    <span className="cursor-pointer text-gray-900 hover:text-green-700" onClick={() => setEditingTaxRate(true)}>{taxRate}%</span>
                   )}
                 </div>
               </div>
