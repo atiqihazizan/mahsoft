@@ -241,6 +241,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
     if (activeRowIdx === null) return
     const handleMouseDown = (e) => {
       if (activeEditorRef.current && !activeEditorRef.current.contains(e.target)) {
+        if (e.target.type === 'number' || e.target.closest('button.text-green-600')) return
         setActiveRowIdx(null)
       }
     }
