@@ -221,6 +221,8 @@ const DocumentInlineEditor = ({ id, docType }) => {
   const [docSecondDate, setDocSecondDate] = useState('')
   const [editingDate, setEditingDate] = useState(false)
   const [editingSecondDate, setEditingSecondDate] = useState(false)
+  const [subject, setSubject] = useState('')
+  const [editingSubject, setEditingSubject] = useState(false)
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState(null)
   const [company, setCompany] = useState(null)
@@ -319,6 +321,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
           setSelectedCompanyId(data.companyId)
           setDocDate(data.date?.slice(0,10) || '')
           setDocSecondDate(config.dueDateField ? (data[config.dueDateField]?.slice(0,10) || '') : '')
+          setSubject(data.subject || '')
           setItems(data.items?.map(item => ({
             id: item.id,
             description: item.description || '',
@@ -473,6 +476,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
         companyId: selectedCompanyId || doc?.companyId,
         date: docDate,
         ...(config.dueDateField && { [config.dueDateField]: docSecondDate }),
+        subject: subject,
         notes: notes,
         discountPercent: doc?.discountPercent || 0,
         discountAmount: doc?.discountAmount || 0,
@@ -613,7 +617,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
   }
 
   return (
-    <div className="h-[calc(100vh-199px)] flex flex-col bg-gray-100">
+    <div className="h-[calc(100vh-134px)] flex flex-col bg-gray-100">
       <div className="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm">
         <div className="flex items-center justify-between px-6 py-3">
           <div className="flex items-center gap-3">
@@ -808,7 +812,28 @@ const DocumentInlineEditor = ({ id, docType }) => {
                   </tbody>
                 </table>
 
-                <div className="mt-4">
+                <div className="mt-3">
+                  {editingSubject ? (
+                    <input
+                      type="text"
+                      value={subject}
+                      onChange={(e) => { setSubject(e.target.value.toUpperCase()); markDirty() }}
+                      onBlur={() => setEditingSubject(false)}
+                      autoFocus
+                      placeholder="E.G. QUOTATION FOR SOFTWARE DEVELOPMENT SERVICES"
+                      className="mt-10 mb-3 w-full text-sm font-semibold uppercase border-b border-green-500 focus:outline-none py-0.5 text-gray-800 placeholder-gray-300"
+                    />
+                  ) : (
+                    <div
+                      className="mt-10 mb-3 cursor-pointer text-sm font-semibold uppercase text-gray-800 hover:text-green-700 py-0.5 min-h-[1.2rem]"
+                      onClick={() => setEditingSubject(true)}
+                    >
+                      {subject || <span className="text-gray-300 font-normal italic">Click to add subject...</span>}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-2">
                   <hr className="border-gray-400 mb-0" />
                   <table className="w-full border-collapse">
                     <thead>
