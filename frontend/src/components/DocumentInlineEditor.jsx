@@ -646,7 +646,7 @@ const DocumentInlineEditor = ({ id, docType }) => {
         <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
           <div className="flex-1 overflow-y-auto p-6">
             <div className="max-w-[210mm] mx-auto bg-white shadow-sm border border-gray-200" style={{ minHeight: '297mm' }}>
-              <div className="px-6 py-5">
+              <div className="px-16 py-14">
                 <table className="w-full">
                   <tbody>
                     <tr>
