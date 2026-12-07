@@ -16,7 +16,7 @@ const createInvoiceValidation = [
   body('date').isISO8601().withMessage('Format tarikh tidak sah'),
   body('dueDate').isISO8601().withMessage('Format tarikh tempoh tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
-  body('taxRate').optional().isNumeric().withMessage('Tax rate mestilah nombor'),
+  body('taxAmount').optional().isFloat({ min: 0 }).withMessage('Cukai mestilah nombor tidak negatif'),
   body('items').isArray({ min: 1 }).withMessage('Butiran invois diperlukan'),
   body('items.*.description').notEmpty().withMessage('Penerangan item diperlukan'),
   body('items.*.quantity').isNumeric().withMessage('Kuantiti mestilah nombor'),
@@ -35,7 +35,7 @@ const updateInvoiceValidation = [
   body('dueDate').optional().isISO8601().withMessage('Format tarikh tempoh tidak sah'),
   body('subject').optional().isString().withMessage('Subjek mestilah teks'),
   body('status').optional().isIn(['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CANCELLED']).withMessage('Status tidak sah'),
-  body('taxRate').optional().isNumeric().withMessage('Tax rate mestilah nombor'),
+  body('taxAmount').optional().isFloat({ min: 0 }).withMessage('Cukai mestilah nombor tidak negatif'),
   body('items').optional().isArray({ min: 1 }).withMessage('Butiran invois mestilah array'),
   body('items.*.description').optional().notEmpty().withMessage('Penerangan item diperlukan'),
   body('items.*.quantity').optional().isNumeric().withMessage('Kuantiti mestilah nombor'),
@@ -47,9 +47,10 @@ const updateInvoiceValidation = [
 // Helper function to generate invoice number is imported from utils/numberGenerator
 
 // Helper function to calculate totals
-const calculateTotals = (items, taxRate = 0.06, discountPercent = 0, discountAmount = 0) => {
+// Tax dimasukkan manual (jumlah RM), tiada kiraan auto
+const calculateTotals = (items, taxAmountInput = 0, discountPercent = 0, discountAmount = 0) => {
   const subtotal = items.reduce((sum, item) =>  sum + (parseFloat(item.quantity) * parseFloat(item.unitPrice)), 0);
-  const taxAmount = subtotal * taxRate;
+  const taxAmount = parseFloat(taxAmountInput) || 0;
   const discPct = parseFloat(discountPercent) || 0;
   const discAmt = parseFloat(discountAmount) || 0;
   const calculatedDiscount = discPct > 0 ? subtotal * discPct / 100 : discAmt;
@@ -158,7 +159,7 @@ router.get('/:id', [
 // POST /api/v1/invoices - Cipta invois baru
 router.post('/', createInvoiceValidation, async (req, res) => {
   try {
-    const { companyId, userId, customerId, invoiceNumber: customInvoiceNumber, date, dueDate, subject, items, notes, quoteId, taxRate, discountPercent, discountAmount, discountLabel } = req.body;
+    const { companyId, userId, customerId, invoiceNumber: customInvoiceNumber, date, dueDate, subject, items, notes, quoteId, taxAmount: taxAmountInput, discountPercent, discountAmount, discountLabel } = req.body;
 
     // Verify related records exist
     const [company, user, customer] = await Promise.all([
@@ -187,11 +188,9 @@ router.post('/', createInvoiceValidation, async (req, res) => {
       invoiceNumber = await generateInvoiceNumber(companyId);
     }
 
-    // Calculate totals - taxRate dari frontend dalam peratus (contoh 6), normalize ke decimal
-    const normalizedTaxRate = (taxRate !== undefined && taxRate !== null) ? (parseFloat(taxRate) / 100) : 0.06;
     const discPct = parseFloat(discountPercent || 0);
     const discAmt = parseFloat(discountAmount || 0);
-    const { subtotal, taxAmount, total } = calculateTotals(items, normalizedTaxRate, discPct, discAmt);
+    const { subtotal, taxAmount, total } = calculateTotals(items, taxAmountInput, discPct, discAmt);
 
     // Prepare items data with calculated amounts
     const itemsWithAmounts = items.map(item => ({
@@ -298,13 +297,13 @@ router.put('/:id', updateInvoiceValidation, async (req, res) => {
 
     // Handle items update if provided
     if (updateData.items && Array.isArray(updateData.items)) {
-      // Calculate totals from new items dengan taxRate jika dibekalkan
-      const normalizedTaxRate = (updateData.taxRate !== undefined && updateData.taxRate !== null)
-        ? (parseFloat(updateData.taxRate) / 100)
-        : 0.06;
+      // Tax manual: guna nilai dibekalkan, jika tidak kekalkan tax sedia ada
+      const taxInput = (updateData.taxAmount !== undefined && updateData.taxAmount !== null)
+        ? updateData.taxAmount
+        : Number(existingInvoice.taxAmount);
       const discPct = parseFloat(updateData.discountPercent || 0);
       const discAmt = parseFloat(updateData.discountAmount || 0);
-      const { subtotal, taxAmount, total } = calculateTotals(updateData.items, normalizedTaxRate, discPct, discAmt);
+      const { subtotal, taxAmount, total } = calculateTotals(updateData.items, taxInput, discPct, discAmt);
       invoiceUpdateData.subtotal = parseFloat(subtotal);
       invoiceUpdateData.discountPercent = discPct;
       invoiceUpdateData.discountAmount = discPct > 0 ? parseFloat(subtotal) * discPct / 100 : discAmt;
